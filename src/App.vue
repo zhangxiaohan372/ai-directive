@@ -3,10 +3,11 @@ import { computed, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import StorySubtitleBar from './components/panels/StorySubtitleBar.vue';
 import DetectiveLoginModal from './components/modals/DetectiveLoginModal.vue';
+import DossierBackground from './components/common/DossierBackground.vue';
+import AppHeader from './components/common/AppHeader.vue';
 import { useTheme } from './composables/useTheme';
 import { useGameState } from './composables/useGameState';
 import { createInitialRoom, advanceGamePhase } from './game/engine';
-
 import { useAuth } from './composables/useAuth';
 
 const route = useRoute();
@@ -15,10 +16,22 @@ const { themeMode, toggleTheme } = useTheme();
 const { storySubtitle, roomState } = useGameState();
 const { openLogin } = useAuth();
 
+// 答题研读沉浸模式下隐藏顶栏，独占全屏物理书本视野
+const isFocusMode = computed(() => route.path === '/game' || route.path === '/study');
+
+// 实体书本工作台模式 (包含资料解析工坊、研习答题、强化练习)
+const isBookWorkspace = computed(() => {
+  return ['/studio', '/extract', '/practice', '/study', '/game'].includes(route.path);
+});
+
 onMounted(() => {
   const params = new URLSearchParams(window.location.search);
+  const themeParam = params.get('theme');
+  if (themeParam === 'light' || themeParam === 'dark') {
+    themeMode.value = themeParam;
+  }
   if (params.get('autostart') === '1') {
-    const room = createInitialRoom('room_autostart', '先锋侦探', true);
+    const room = createInitialRoom('room_autostart', '研习学长', true);
     const adv = advanceGamePhase(room);
     roomState.value = adv;
     router.replace('/game');
@@ -27,45 +40,29 @@ onMounted(() => {
     openLogin();
   }
 });
-
-const backgroundStyle = computed(() => {
-  if (route.path === '/game' || route.name === 'game') {
-    return themeMode.value === 'dark'
-      ? {
-          backgroundColor: '#0C0A09',
-          backgroundImage: `linear-gradient(to bottom, rgba(12, 10, 9, 0.65), rgba(12, 10, 9, 0.88)), url('/assets/textures/desk-wood.jpg')`,
-          backgroundSize: 'cover',
-          backgroundPosition: 'center',
-          backgroundAttachment: 'fixed',
-        }
-      : {
-          backgroundColor: '#F5EFE6',
-          backgroundImage: `radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.85), transparent 75%), linear-gradient(to bottom, #FAF7F2, #F5EFE6)`,
-          backgroundSize: 'cover',
-          backgroundPosition: 'center',
-          backgroundAttachment: 'fixed',
-        };
-  }
-  return { backgroundColor: themeMode.value === 'dark' ? '#0C0A09' : '#F5EFE6' };
-});
 </script>
 
 <template>
   <div
-    :class="[
-      'min-h-screen flex flex-col font-serif selection:bg-[#A44A4A]/50 selection:text-white transition-colors duration-500',
-      themeMode === 'dark' ? 'text-[#F3EFEA]' : 'text-[#2C241E]'
-    ]"
-    :style="backgroundStyle"
+    class="flex flex-col font-serif selection:bg-theme-accent/30 selection:text-theme-ink text-theme-ink bg-theme-desk transition-colors duration-500 relative"
+    :class="isBookWorkspace ? 'h-screen h-dvh overflow-hidden w-full' : 'min-h-screen w-full'"
   >
+    <!-- 全局沉浸式书案与牛皮纸手稿底衬 -->
+    <DossierBackground :fixed="true" variant="dual" />
+
     <!-- Universal Floating Story Subtitle Banner -->
     <StorySubtitleBar
       :message="storySubtitle"
       @dismiss="storySubtitle = null"
     />
 
+    <!-- Global Persistent App Header with Navigation Tabs (沉浸研学答题模式下隐藏) -->
+    <AppHeader v-if="!isFocusMode" class="shrink-0" />
+
     <!-- Routed Views -->
-    <router-view />
+    <main class="relative z-10 flex-1 flex flex-col min-h-0 overflow-hidden">
+      <router-view />
+    </main>
 
     <!-- Global Detective Auth & 401 Credential Verification Modal -->
     <DetectiveLoginModal

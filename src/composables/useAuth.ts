@@ -3,7 +3,7 @@ import { sound } from '../utils/audio';
 import { onUnauthorized } from '../utils/request';
 import { login, register } from '../api/auth';
 
-export interface DetectiveUser {
+export interface StudentUser {
   id: string;
   badgeNo: string;
   name: string;
@@ -13,14 +13,19 @@ export interface DetectiveUser {
   initials: string;
 }
 
-const STORAGE_KEY_AUTH = 'ai_detective_auth_token';
-const STORAGE_KEY_USER = 'ai_detective_auth_user';
+export type DetectiveUser = StudentUser;
 
-// 状态单例管理
-const token = ref<string | null>(localStorage.getItem(STORAGE_KEY_AUTH));
-const storedUserRaw = localStorage.getItem(STORAGE_KEY_USER);
+const STORAGE_KEY_AUTH = 'doculearn_auth_token';
+const STORAGE_KEY_USER = 'doculearn_auth_user';
 
-const currentUser = ref<DetectiveUser | null>(
+// 状态单例管理（优先读取新 key，兼容旧 key）
+const token = ref<string | null>(
+  localStorage.getItem(STORAGE_KEY_AUTH) || localStorage.getItem('ai_detective_auth_token')
+);
+const storedUserRaw =
+  localStorage.getItem(STORAGE_KEY_USER) || localStorage.getItem('ai_detective_auth_user');
+
+const currentUser = ref<StudentUser | null>(
   storedUserRaw ? JSON.parse(storedUserRaw) : null
 );
 
@@ -36,11 +41,13 @@ const isLoginModalOpen = ref<boolean>(false);
 const trigger401 = (reason?: string) => {
   sound.playHeartbeatTick();
   authStatus.value = 'expired_401';
-  expiredReason.value = reason || '侦探身份认证会话签名已过期，调度凭证失效 (HTTP 401 Unauthorized)。';
+  expiredReason.value = reason || '研学身份认证凭证已过期，请重新核验登录 (HTTP 401 Unauthorized)。';
   token.value = null;
   currentUser.value = null;
   localStorage.removeItem(STORAGE_KEY_AUTH);
   localStorage.removeItem(STORAGE_KEY_USER);
+  localStorage.removeItem('ai_detective_auth_token');
+  localStorage.removeItem('ai_detective_auth_user');
   isLoginModalOpen.value = true;
 };
 
@@ -113,21 +120,21 @@ export function useAuth() {
         );
 
         const resolvedEmail = String(
-          userObj.email || userObj.mail || userObj.dept || userObj.department || '特别侦查总署'
+          userObj.email || userObj.mail || userObj.dept || userObj.department || '墨简学社 · 研习本部'
         );
 
         const statusVal = userObj.status;
         const isSenior = statusVal === 1 || statusVal === undefined || statusVal === null;
 
         // 计算首字母缩写：确保绝对安全，不调用任何 undefined 的方法
-        const safeInitials = (resolvedName.trim().charAt(0) || cleanUsername.charAt(0) || '侦').toUpperCase();
+        const safeInitials = (resolvedName.trim().charAt(0) || cleanUsername.charAt(0) || '学').toUpperCase();
 
-        const customUser: DetectiveUser = {
+        const customUser: StudentUser = {
           id: resolvedId,
           badgeNo: resolvedBadgeNo,
           name: resolvedName,
-          title: isSenior ? '高级侦查特派员' : '受限调查员',
-          clearanceLevel: isSenior ? 'LEVEL-IV [全权调阅]' : 'LEVEL-II [常规案卷查阅]',
+          title: isSenior ? '特约学者 / 高级研修员' : '研读学员',
+          clearanceLevel: isSenior ? 'LEVEL-IV [全权研阅]' : 'LEVEL-II [常规讲义研习]',
           station: resolvedEmail,
           initials: safeInitials,
         };
@@ -181,7 +188,7 @@ export function useAuth() {
         nickname: nickname?.trim(),
       });
       if (res && (res.code === 200 || res.code === 0 || (res as any).success === true)) {
-        return { success: true, message: res.msg || '侦探凭证登记成功，请立即核验登录！' };
+        return { success: true, message: res.msg || '学籍凭证登记成功，请立即核验登录！' };
       }
       return { success: false, message: res?.msg || '登记失败，请核对输入信息' };
     } catch (e: any) {
@@ -194,9 +201,11 @@ export function useAuth() {
     token.value = null;
     currentUser.value = null;
     authStatus.value = 'unauthenticated';
-    expiredReason.value = '您已安全交回物证档案与侦探勋章并主动注销会话。';
+    expiredReason.value = '您已安全封存研习讲义档案并主动注销学籍会话。';
     localStorage.removeItem(STORAGE_KEY_AUTH);
     localStorage.removeItem(STORAGE_KEY_USER);
+    localStorage.removeItem('ai_detective_auth_token');
+    localStorage.removeItem('ai_detective_auth_user');
     isLoginModalOpen.value = true;
   };
 

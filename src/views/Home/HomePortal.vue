@@ -1,83 +1,175 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue';
-import heroDeskImage from '../../assets/images/detective_desk_hero_1793628837475.jpg';
-import gothicManorImage from '../../assets/images/gothic_manor_case_1793628855550.jpg';
-import rainyCityImage from '../../assets/images/rainy_city_case_1793628875087.jpg';
-import studyRoomImage from '../../assets/images/study_room_case_1793628901150.jpg';
-import lighthouseImage from '../../assets/images/lighthouse_mist_case_1793628922679.jpg';
+import { useRouter } from 'vue-router';
+import StudyMaterialCover from '../../components/study/StudyMaterialCover.vue';
+import scholarCornerVignette from '../../assets/images/scholar_desk_corner_vignette.jpg';
 import { sound } from '../../utils/audio';
 import {
   Search,
-  Play,
-  ArrowRight,
-  ChevronRight,
-  Flame,
+  BookOpen,
   FileText,
-  GitGraph,
-  Gamepad2,
-  ShieldCheck,
-  Volume2,
-  VolumeX,
-  Users,
-  Compass,
   X,
-  Sun,
-  Moon,
-  ShieldAlert,
+  BarChart3,
+  ArrowRight,
+  Play,
+  Flame,
+  Eye,
+  Star,
+  Layers,
+  Sparkles,
+  Clock,
+  PenLine,
+  ChevronRight,
+  Target,
+  Trophy,
+  Lightbulb,
+  CheckCircle2,
+  Calendar,
 } from 'lucide-vue-next';
 import { useAuth } from '../../composables/useAuth';
 
-export interface CaseCardItem {
+export interface StudyMaterialItem {
   id: string;
   title: string;
-  heat: string;
-  image: string;
+  category: string;
+  knowledgeCount: number;
+  masteryRate: number;
+  reviewCount: number;
+  academicTheme: 'math' | 'cs' | 'network' | 'econ' | 'linear-algebra';
+  serialCode: string;
   tags: string[];
   description: string;
-  isPlayable: boolean;
+  isReady: boolean;
   statusText: string;
 }
 
-const CASES_DATA: CaseCardItem[] = [
+export type CaseCardItem = StudyMaterialItem;
+
+export interface FeaturedBook {
+  id: string;
+  title: string;
+  fullTitle: string;
+  category: string;
+  academicTheme: 'math' | 'cs' | 'network' | 'linear-algebra';
+  views: string;
+  rating: string;
+  tags: string[];
+}
+
+// 首页推荐 4 本横向 3D 实体书（严格对齐高保真原型）
+const FEATURED_BOOKS: FeaturedBook[] = [
   {
-    id: 'midnight_gallery',
-    title: '午夜庄园 · 血色遗产',
-    heat: '9.8',
-    image: gothicManorImage,
-    tags: ['悬疑', '推理', '家族'],
-    description: '22:15，所有人都看见策展人陈默走进修复室；没有人看见他出来。4大现场，8项微观物证，100%确定性规则合规。',
-    isPlayable: true,
-    statusText: '可立即探案',
+    id: 'math_calculus',
+    title: '高等数学',
+    fullTitle: '高等数学 · 极限理论与连续性',
+    category: '数学基础',
+    academicTheme: 'math',
+    views: '12.8w',
+    rating: '4.9',
+    tags: ['微积分', '极限准则', '实数完备性'],
   },
   {
-    id: 'rainy_night',
-    title: '雨夜迷案',
-    heat: '9.5',
-    image: rainyCityImage,
-    tags: ['悬疑', '都市', '犯罪'],
-    description: '暴雨冲刷着霓虹交错的阴暗巷道。雨伞骨架上检测出的微量剧毒涂层，彻底粉碎了嫌疑人的不在场证明。',
-    isPlayable: false,
-    statusText: '工坊解析完成',
+    id: 'network_tcp',
+    title: '计算机网络',
+    fullTitle: '计算机网络 · 传输层协议与流量控制',
+    category: '网络工程',
+    academicTheme: 'network',
+    views: '9.3w',
+    rating: '4.8',
+    tags: ['TCP/IP', '滑动窗口', '快速重传'],
   },
   {
-    id: 'study_secret',
-    title: '书房的秘密',
-    heat: '9.2',
-    image: studyRoomImage,
-    tags: ['推理', '密室', '人性'],
-    description: '反锁的书房、暗藏的密道与被撕裂的遗嘱原件。停摆的时钟究竟被谁动过了手脚？',
-    isPlayable: false,
-    statusText: '自愈修复就绪',
+    id: 'math_linalg',
+    title: '线性代数',
+    fullTitle: '线性代数 · 矩阵与变换',
+    category: '数学基础',
+    academicTheme: 'linear-algebra',
+    views: '7.1w',
+    rating: '4.8',
+    tags: ['特征向量', '矩阵秩', '线性空间'],
   },
   {
-    id: 'lighthouse_mystery',
-    title: '灯塔之谜',
-    heat: '9.1',
-    image: lighthouseImage,
-    tags: ['悬疑', '海滨', '失踪'],
-    description: '暴风雨袭击孤悬海外的旧石灯塔。守塔人凭空失踪，而灯室透镜上却留下了一串湿漉漉的单向足迹。',
-    isPlayable: false,
-    statusText: '工坊构建中',
+    id: 'os_concurrency',
+    title: '操作系统',
+    fullTitle: '现代操作系统 · 进程同步与死锁避免',
+    category: '计算机科学',
+    academicTheme: 'cs',
+    views: '5.6w',
+    rating: '4.7',
+    tags: ['信号量', '银行家算法', '临界区'],
+  },
+];
+
+const STUDY_MATERIALS_DATA: StudyMaterialItem[] = [
+  {
+    id: 'math_calculus',
+    title: '《高等数学 · 极限理论与连续性精解》',
+    category: '数学基础',
+    knowledgeCount: 24,
+    masteryRate: 88,
+    reviewCount: 46,
+    academicTheme: 'math',
+    serialCode: 'MATH-CALC-01',
+    tags: ['微积分', '极限准则', '实数完备性'],
+    description: '深入柯西收敛原理、单调有界定理与一致连续性。收录核心真题拆解，每道考题均附带讲义原文推导索引。',
+    isReady: true,
+    statusText: '已研读 · 随时复习',
+  },
+  {
+    id: 'os_concurrency',
+    title: '《现代操作系统 · 进程同步与死锁避免》',
+    category: '计算机科学',
+    knowledgeCount: 19,
+    masteryRate: 65,
+    reviewCount: 32,
+    academicTheme: 'cs',
+    serialCode: 'CS-OS-02',
+    tags: ['操作系统', '信号量', '银行家算法'],
+    description: '涵盖临界区互斥、管程结构与哲学家进餐模型。题目严格溯源自经典内核教材，支持逐段对照研读。',
+    isReady: true,
+    statusText: '研习中 · 建议巩固',
+  },
+  {
+    id: 'network_tcp',
+    title: '《计算机网络 · 传输层协议与流量控制》',
+    category: '网络工程',
+    knowledgeCount: 22,
+    masteryRate: 92,
+    reviewCount: 58,
+    academicTheme: 'network',
+    serialCode: 'NET-TCP-03',
+    tags: ['计算机网络', 'TCP/IP', '滑动窗口'],
+    description: '详尽解析三次握手状态机、滑动窗口与快速重传算法。每道题目皆有 RFC 文献段落精确锚定。',
+    isReady: true,
+    statusText: '已掌握',
+  },
+  {
+    id: 'math_linalg',
+    title: '《线性代数 · 矩阵理论与几何变换》',
+    category: '数学基础',
+    knowledgeCount: 20,
+    masteryRate: 75,
+    reviewCount: 38,
+    academicTheme: 'linear-algebra',
+    serialCode: 'MATH-LINALG-04',
+    tags: ['线性代数', '矩阵分解', '特征值'],
+    description: '从几何直观深入齐次方程组解空间与奇异值分解。考题溯源自经典高代考纲文献。',
+    isReady: true,
+    statusText: '研习中',
+  },
+  {
+    id: 'macro_econ',
+    title: '《微观经济学 · 市场结构与博弈均衡》',
+    category: '经济学',
+    knowledgeCount: 16,
+    masteryRate: 42,
+    reviewCount: 18,
+    academicTheme: 'econ',
+    serialCode: 'ECON-MIC-05',
+    tags: ['经济学', '纳什均衡', '寡头博弈'],
+    description: '收录古诺模型、伯特兰竞争与收益矩阵分析。讲义正进行第二轮核心考点解构。',
+    isReady: false,
+    statusText: '考点解构中',
   },
 ];
 
@@ -89,6 +181,8 @@ const props = withDefaults(defineProps<HomePortalProps>(), {
   themeMode: 'dark',
 });
 
+const router = useRouter();
+
 const emit = defineEmits<{
   (e: 'startSinglePlayer'): void;
   (e: 'openLobby'): void;
@@ -96,53 +190,167 @@ const emit = defineEmits<{
   (e: 'toggleTheme'): void;
 }>();
 
+const heroSearchText = ref('');
 const searchQuery = ref('');
-const isMuted = ref(sound.getIsMuted());
-const selectedCaseModal = ref<CaseCardItem | null>(null);
+const selectedCategory = ref('全部');
+const CATEGORIES = ['全部', '数学基础', '计算机科学', '网络工程', '经济学'];
 
-const { currentUser, trigger401, openLogin } = useAuth();
+const selectedMaterialModal = ref<StudyMaterialItem | null>(null);
+const showProductClosedLoopModal = ref(false);
 
+const { openLogin } = useAuth();
 const isDark = computed(() => props.themeMode === 'dark');
 
-const handleToggleSound = () => {
-  const muted = sound.toggleMute();
-  isMuted.value = muted;
-  if (!muted) {
-    sound.startAmbientMystery();
-  }
-};
+// 4 大核心动作直达枢纽卡 (Action Hub)
+const ACTION_HUBS = [
+  {
+    id: 'shelf',
+    title: '进入书架',
+    desc: '浏览全部讲义',
+    icon: BookOpen,
+    action: () => handleScrollToMaterials(),
+  },
+  {
+    id: 'studio',
+    title: '解析讲义',
+    desc: '提取知识要点',
+    icon: FileText,
+    action: () => {
+      sound.playPaperRustle();
+      emit('openStudio');
+    },
+  },
+  {
+    id: 'quiz',
+    title: '开始研习',
+    desc: '检验学习成果',
+    icon: PenLine,
+    action: () => {
+      sound.playStampThud();
+      emit('startSinglePlayer');
+    },
+  },
+  {
+    id: 'analytics',
+    title: '掌握度分析',
+    desc: '查看学习报告',
+    icon: BarChart3,
+    action: () => {
+      sound.playPaperRustle();
+      router.push('/analytics');
+    },
+  },
+];
 
-const filteredCases = computed(() => {
-  if (!searchQuery.value.trim()) return CASES_DATA;
-  const query = searchQuery.value.toLowerCase().trim();
-  return CASES_DATA.filter(
-    (c) =>
-      c.title.toLowerCase().includes(query) ||
-      c.description.toLowerCase().includes(query) ||
-      c.tags.some((t) => t.toLowerCase().includes(query))
+// 最近学习足迹
+const RECENT_ACTIVITIES = [
+  {
+    id: 'act1',
+    icon: BookOpen,
+    title: '高等数学 · 极限理论与连续性',
+    timeText: '刚刚研读',
+    onClick: () => handleStartStudy(STUDY_MATERIALS_DATA[0]),
+  },
+  {
+    id: 'act2',
+    icon: PenLine,
+    title: '完成了 5 道考题核验 (正确率 80%)',
+    timeText: '2 小时前',
+    onClick: () => {
+      sound.playStampThud();
+      emit('startSinglePlayer');
+    },
+  },
+  {
+    id: 'act3',
+    icon: BarChart3,
+    title: '查看了掌握度分析报告',
+    timeText: '1 天前',
+    onClick: () => {
+      sound.playPaperRustle();
+      router.push('/analytics');
+    },
+  },
+];
+
+// 4 步学习闭环数据
+const CLOSED_LOOP_STEPS = [
+  {
+    id: 'step1',
+    title: '研读讲义',
+    desc: '深度理解知识',
+    icon: BookOpen,
+  },
+  {
+    id: 'step2',
+    title: '针对练习',
+    desc: '巩固薄弱环节',
+    icon: Target,
+  },
+  {
+    id: 'step3',
+    title: '查看分析',
+    desc: '精准定位问题',
+    icon: BarChart3,
+  },
+  {
+    id: 'step4',
+    title: '持续进步',
+    desc: '见证学术成长',
+    icon: Trophy,
+  },
+];
+
+const filteredMaterials = computed(() => {
+  let list = STUDY_MATERIALS_DATA;
+  if (selectedCategory.value !== '全部') {
+    list = list.filter((m) => m.category === selectedCategory.value);
+  }
+  if (!searchQuery.value.trim()) return list;
+  const q = searchQuery.value.trim().toLowerCase();
+  return list.filter(
+    (item) =>
+      item.title.toLowerCase().includes(q) ||
+      item.category.toLowerCase().includes(q) ||
+      item.serialCode.toLowerCase().includes(q) ||
+      item.tags.some((t) => t.toLowerCase().includes(q))
   );
 });
 
-const handleCaseCardClick = (item: CaseCardItem) => {
+const handleSearchSubmit = () => {
   sound.playPaperRustle();
-  selectedCaseModal.value = item;
+  if (heroSearchText.value.trim()) {
+    searchQuery.value = heroSearchText.value.trim();
+  }
+  handleScrollToMaterials();
 };
 
-const handlePlayCaseDirect = (_item: CaseCardItem) => {
-  sound.playClueFound();
-  selectedCaseModal.value = null;
+const handleMaterialCardClick = (item: StudyMaterialItem) => {
+  sound.playPaperRustle();
+  selectedMaterialModal.value = item;
+};
+
+const handleFeaturedBookClick = (book: FeaturedBook) => {
+  sound.playPaperRustle();
+  const match = STUDY_MATERIALS_DATA.find((m) => m.id === book.id) || STUDY_MATERIALS_DATA[0];
+  selectedMaterialModal.value = match;
+};
+
+const handleStartStudy = (_item: StudyMaterialItem) => {
+  sound.playStampThud();
+  selectedMaterialModal.value = null;
   emit('startSinglePlayer');
 };
 
-const handleExploreCaseInStudio = (_item: CaseCardItem) => {
+const handleExploreInStudio = (_item: StudyMaterialItem) => {
   sound.playPaperRustle();
-  selectedCaseModal.value = null;
+  selectedMaterialModal.value = null;
   emit('openStudio');
 };
 
-const handleScrollToCases = () => {
+const handleScrollToMaterials = () => {
   sound.playPaperRustle();
-  const el = document.getElementById('popular-cases-section');
+  const el = document.getElementById('study-materials-section');
   if (el) {
     el.scrollIntoView({ behavior: 'smooth' });
   }
@@ -150,511 +358,779 @@ const handleScrollToCases = () => {
 </script>
 
 <template>
-  <div class="w-full min-h-screen font-serif flex flex-col bg-theme-desk text-theme-ink selection:bg-theme-accent/20 overflow-x-hidden transition-colors duration-300">
-    <!-- 1. TOP NAVBAR WITH GLOBAL THEME CONTROL -->
-    <header class="h-16 px-6 sm:px-10 border-b border-theme-border bg-theme-card/95 flex items-center justify-between shrink-0 sticky top-0 z-40 backdrop-blur-md transition-colors duration-300">
-      <!-- Left: Brand Logo & Title -->
-      <div class="flex items-center gap-3">
-        <div class="w-9 h-9 rounded-xl border border-theme-border bg-theme-surface text-theme-accent flex items-center justify-center shadow-xs shrink-0 font-serif font-black text-sm">
-          密
-        </div>
-        <div>
-          <div class="flex items-center gap-2">
-            <h1 class="font-serif font-black text-base text-theme-ink tracking-wide leading-none">
-              AI Detective
+  <div class="w-full min-h-screen font-serif flex flex-col text-theme-ink selection:bg-theme-accent/20 overflow-x-hidden transition-colors duration-200">
+    <main class="w-full max-w-7xl mx-auto px-4 sm:px-8 py-5 space-y-4 sm:space-y-5 flex-1">
+      <!-- ══════════════════════════════════════════════════════════════
+           1. HERO 展台：左侧价值主标与融合检索框 + 右侧考究书案景片与竖排题字 (1:1 对齐设计图)
+           ══════════════════════════════════════════════════════════════ -->
+      <section class="w-full">
+        <div class="relative w-full rounded-none border border-theme-border/80 bg-theme-card p-6 sm:p-8 lg:p-10 shadow-xs overflow-hidden flex flex-col lg:flex-row items-center justify-between gap-6">
+          <!-- 左侧：产品定位大标题、副标与大检索框 -->
+          <div class="w-full lg:max-w-xl space-y-4 sm:space-y-5 text-left relative z-10">
+            <h1 class="text-2xl sm:text-3xl lg:text-[38px] font-serif font-black tracking-tight leading-[1.26] text-theme-ink">
+              让每份讲义都能透彻研读，
+              <br />
+              每一道考题都能<span class="text-theme-accent">精准溯源</span>。
             </h1>
-          </div>
-          <p class="text-[10px] font-serif tracking-widest mt-0.5 text-theme-muted">
-            智能探案平台
-          </p>
-        </div>
-      </div>
 
-      <!-- Center: Top Navigation Links -->
-      <nav class="hidden md:flex items-center gap-7 text-xs font-serif">
-        <button
-          type="button"
-          class="flex items-center gap-1.5 font-bold border-b-2 pb-0.5 border-theme-accent text-theme-accent cursor-pointer"
-        >
-          <span>首页</span>
-        </button>
-        <button
-          type="button"
-          @click="sound.playPaperRustle(); emit('openStudio');"
-          class="flex items-center gap-1.5 text-theme-muted hover:text-theme-ink transition-colors cursor-pointer"
-        >
-          <span>案件创作</span>
-        </button>
-      </nav>
+            <p class="text-xs sm:text-sm font-sans leading-relaxed text-theme-secondary max-w-lg">
+              收录高等数学与计算机核心讲义。支持考点逐段锚定原文、即时研答核验与掌握度长效追踪。
+            </p>
 
-      <!-- Right: Theme Toggle, Search, Sound, Notification & User Avatar -->
-      <div class="flex items-center gap-2.5 sm:gap-3">
-        <!-- GLOBAL THEME SWITCHER -->
-        <div
-          class="p-1 rounded-full border border-theme-border bg-theme-surface flex items-center gap-1 transition-all shadow-xs shrink-0"
-          title="全局主题切换：暗夜书房 / 白昼手稿"
-        >
-          <button
-            type="button"
-            @click="if (isDark) emit('toggleTheme');"
-            class="portal-theme-switch-btn"
-            :class="{ 'is-active': !isDark }"
-            title="切换为白昼手稿羊皮纸风格（全平台同步）"
-          >
-            <Sun class="w-3.5 h-3.5" />
-            <span>白昼</span>
-          </button>
-          <button
-            type="button"
-            @click="if (!isDark) emit('toggleTheme');"
-            class="portal-theme-switch-btn"
-            :class="{ 'is-active': isDark }"
-            title="切换为暗夜侦探书房风格（全平台同步）"
-          >
-            <Moon class="w-3.5 h-3.5" />
-            <span>暗夜</span>
-          </button>
-        </div>
-
-        <!-- Search Input Bar -->
-        <div class="relative hidden sm:flex items-center">
-          <Search class="w-3.5 h-3.5 absolute left-3 pointer-events-none text-theme-muted" />
-          <input
-            type="text"
-            v-model="searchQuery"
-            placeholder="搜索案件..."
-            class="w-36 lg:w-48 pl-9 pr-3 py-1.5 rounded-full border border-theme-border bg-theme-surface text-theme-ink placeholder-theme-muted text-xs transition-all focus:outline-none focus:w-56 focus:border-theme-accent"
-          />
-          <button
-            v-if="searchQuery"
-            type="button"
-            @click="searchQuery = ''"
-            class="absolute right-2.5 text-theme-muted hover:text-theme-ink cursor-pointer"
-          >
-            <X class="w-3 h-3" />
-          </button>
-        </div>
-
-        <!-- Soundscape Ambient Toggle -->
-        <button
-          type="button"
-          @click="handleToggleSound"
-          class="nav-icon-btn"
-          :title="isMuted ? '开启环境悬疑声景' : '静音'"
-        >
-          <VolumeX v-if="isMuted" class="w-4 h-4 opacity-50" />
-          <Volume2 v-else class="w-4 h-4 text-theme-accent animate-pulse" />
-        </button>
-
-        <!-- Simulated 401 Unauthorized Trigger Button -->
-        <button
-          type="button"
-          @click="trigger401('用户在首页顶栏主动触发 401 模拟：会话凭证过期，请重新验证侦探档案。')"
-          class="portal-sim-btn"
-          title="点击模拟触发 HTTP 401 登录失效，展示侦探档案核验界面"
-        >
-          <ShieldAlert class="w-3.5 h-3.5 shrink-0" />
-          <span class="hidden sm:inline font-serif font-bold text-[11px]">模拟401失效</span>
-        </button>
-
-        <!-- User Detective Profile Stamp / Login Trigger -->
-        <div class="relative">
-          <button
-            type="button"
-            @click="openLogin"
-            class="portal-profile-btn"
-            :title="`当前侦探：${currentUser?.name || '未登录'} [${currentUser?.badgeNo || '无警号'}] - 点击切换或验证`"
-          >
-            <div class="w-6 h-6 rounded-full overflow-hidden border border-theme-border bg-theme-card-subtle text-theme-accent flex items-center justify-center text-xs shrink-0 font-serif font-bold">
-              {{ currentUser?.initials || '访' }}
-            </div>
-            <div class="hidden lg:flex flex-col text-left leading-none font-serif pr-1">
-              <span class="text-xs font-bold truncate max-w-22.5">{{ currentUser?.name || '未登录' }}</span>
-              <span class="text-[9px] font-mono text-theme-muted">{{ currentUser?.badgeNo || '点击登录' }}</span>
-            </div>
-          </button>
-        </div>
-      </div>
-    </header>
-
-    <!-- 2. HERO SECTION WITH DETECTIVE DESK BACKGROUND -->
-    <section class="portal-hero-section">
-      <!-- Background Image & Atmospheric Mask Layer -->
-      <div class="portal-hero-backdrop">
-        <img
-          :src="heroDeskImage"
-          alt="AI Detective Desk"
-          class="portal-hero-img"
-        />
-        <div class="portal-hero-mask" />
-      </div>
-
-      <!-- Hero Content Block -->
-      <div class="relative z-10 max-w-7xl mx-auto px-6 sm:px-10 w-full">
-        <div class="max-w-2xl space-y-4 sm:space-y-5">
-          <h2 class="text-3xl sm:text-4xl md:text-5xl lg:text-5xl font-serif font-black tracking-tight leading-[1.18] text-theme-ink drop-shadow-sm">
-            让每个人都能成为
-            <br />
-            <span class="text-theme-accent">
-              案件创作者，也能成为侦探
-            </span>
-          </h2>
-
-          <p class="text-sm sm:text-base md:text-lg font-serif leading-relaxed text-theme-secondary font-medium max-w-xl">
-            上传剧本，AI 为你生成完整案件，开启沉浸式的推理之旅
-          </p>
-
-          <!-- Tactile Dossier Buttons (AI Cinnabar Wax Seal & Kraft Ticket) -->
-          <div class="flex flex-wrap items-center gap-4 pt-2">
-            <button
-              type="button"
-              @click="sound.playPaperRustle(); emit('openStudio');"
-              class="dossier-hero-btn-primary group"
-            >
-              <Play class="w-4 h-4 fill-current transition-transform duration-150 group-hover:scale-110" />
-              <span>开始创作</span>
-            </button>
-
-            <button
-              type="button"
-              @click="handleScrollToCases"
-              class="dossier-hero-btn-secondary group"
-            >
-              <Compass class="w-4 h-4 text-theme-accent transition-transform duration-150 group-hover:rotate-45" />
-              <span>探索案例</span>
-            </button>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- 3. REFINED DOSSIER AMBIENT STRIP (Truly 1 aligned line, no white card, no icon boxes) -->
-    <section class="max-w-7xl mx-auto px-6 sm:px-10 py-5 w-full text-center">
-      <div class="inline-flex items-center justify-center flex-wrap gap-x-6 sm:gap-x-8 gap-y-2 text-xs font-serif text-theme-muted tracking-widest">
-        <span class="flex items-center gap-1.5 text-theme-secondary font-medium">
-          <span class="w-1.5 h-1.5 rounded-full bg-theme-accent" />
-          <span>多格式剧本解析</span>
-        </span>
-        <span class="text-theme-border hidden sm:inline">·</span>
-        <span class="flex items-center gap-1.5 text-theme-secondary font-medium">
-          <span class="w-1.5 h-1.5 rounded-full bg-theme-accent" />
-          <span>案卷脉络推演</span>
-        </span>
-        <span class="text-theme-border hidden sm:inline">·</span>
-        <span class="flex items-center gap-1.5 text-theme-secondary font-medium">
-          <span class="w-1.5 h-1.5 rounded-full bg-theme-accent" />
-          <span>3D 现场勘查</span>
-        </span>
-        <span class="text-theme-border hidden sm:inline">·</span>
-        <span class="flex items-center gap-1.5 text-theme-secondary font-medium">
-          <span class="w-1.5 h-1.5 rounded-full bg-theme-accent" />
-          <span>逻辑闭环验证</span>
-        </span>
-      </div>
-    </section>
-
-    <!-- 4. POPULAR CASES GALLERY -->
-    <section
-      id="popular-cases-section"
-      class="max-w-7xl mx-auto px-6 sm:px-10 py-12 sm:py-16 w-full space-y-6"
-    >
-      <div class="flex items-center justify-between">
-        <div class="flex items-center gap-3">
-          <div class="w-1 h-6 rounded-full bg-theme-accent" />
-          <h2 class="font-serif font-black text-xl sm:text-2xl tracking-tight text-theme-ink">
-            热门案件
-          </h2>
-          <span class="hidden sm:inline text-xs font-serif border-l border-theme-border pl-3 text-theme-muted">
-            探索精选案件，开启你的推理之旅
-          </span>
-        </div>
-
-        <button
-          type="button"
-          @click="sound.playPaperRustle(); emit('openStudio');"
-          class="flex items-center gap-1.5 text-xs font-serif text-theme-muted hover:text-theme-accent transition-colors cursor-pointer group"
-        >
-          <span>查看更多</span>
-          <ArrowRight class="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
-        </button>
-      </div>
-
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        <div
-          v-for="caseItem in filteredCases"
-          :key="caseItem.id"
-          @click="handleCaseCardClick(caseItem)"
-          class="case-card group"
-        >
-          <div class="relative h-44 w-full overflow-hidden bg-theme-card-subtle">
-            <img
-              :src="caseItem.image"
-              :alt="caseItem.title"
-              class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
-            />
-            <div class="absolute inset-0 bg-linear-to-t from-theme-surface via-transparent to-transparent opacity-80" />
-
-            <!-- Heat: understated text badge -->
-            <div class="absolute bottom-2 left-3 text-[11px] font-serif text-theme-muted bg-theme-surface/85 backdrop-blur-xs px-2 py-0.5 rounded border border-theme-border/60">
-              案卷热度 · {{ caseItem.heat }}
-            </div>
-
-            <!-- Playable status: plain text badge, NO neon green -->
-            <div
-              v-if="caseItem.isPlayable"
-              class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded text-[11px] font-serif border border-theme-border bg-theme-surface/90 text-theme-accent shadow-xs"
-            >
-              可调阅探案
-            </div>
-          </div>
-
-          <div class="p-4 pt-2 flex flex-col justify-between flex-1">
-            <div>
-              <h3 class="font-serif font-bold text-sm sm:text-base text-theme-ink group-hover:text-theme-accent transition-colors mb-2 truncate">
-                {{ caseItem.title }}
-              </h3>
-
-              <div class="flex flex-wrap items-center gap-1.5 mb-3">
-                <span
-                  v-for="tag in caseItem.tags"
-                  :key="tag"
-                  class="tag-pill"
+            <!-- 融合检索框与直达按钮 -->
+            <div class="pt-1">
+              <form
+                @submit.prevent="handleSearchSubmit"
+                class="flex items-center w-full max-w-md sm:max-w-lg rounded-none border border-theme-border/90 bg-theme-surface/90 shadow-xs p-1.5 focus-within:border-theme-accent focus-within:ring-1 focus-within:ring-theme-accent/20 transition-all"
+              >
+                <div class="flex items-center gap-2 flex-1 px-2.5">
+                  <Search class="w-4 h-4 text-theme-muted shrink-0" />
+                  <input
+                    type="text"
+                    v-model="heroSearchText"
+                    placeholder="搜索讲义、考点或知识点..."
+                    class="w-full text-xs font-sans bg-transparent text-theme-ink placeholder:text-theme-muted/70 focus:outline-hidden"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  class="px-4 py-2 rounded-none bg-theme-accent hover:bg-theme-accent-hover text-white text-xs font-serif font-bold flex items-center gap-1.5 cursor-pointer transition-colors shadow-xs shrink-0"
                 >
-                  {{ tag }}
+                  <span>开始研读</span>
+                  <ArrowRight class="w-3.5 h-3.5" />
+                </button>
+              </form>
+            </div>
+          </div>
+
+          <!-- 右侧：真实书案微景片与竖排题字印章 -->
+          <div class="relative w-full lg:w-auto flex items-center justify-end z-10">
+            <div class="flex items-center gap-4 sm:gap-6">
+              <!-- 竖排题字与朱砂印章 (纯学术意境，无 AI 坐人假图) -->
+              <div class="hidden sm:flex flex-col items-center select-none opacity-85">
+                <span class="font-serif text-xs sm:text-sm text-theme-ink tracking-widest writing-vertical-rl font-bold leading-loose">
+                  以书为舟
+                </span>
+                <span class="font-serif text-xs sm:text-sm text-theme-ink tracking-widest writing-vertical-rl font-bold leading-loose mt-2">
+                  以学为帆
+                </span>
+                <!-- 墨简小方印 -->
+                <div
+                  class="mt-2.5 w-6 h-6 rounded-none border flex items-center justify-center font-serif text-[11px] font-black shadow-xs"
+                  :class="isDark ? 'border-[#D4A244]/80 bg-[#D4A244]/15 text-[#D4A244]' : 'border-[#8F2414]/80 bg-[#8F2414]/10 text-[#8F2414]'"
+                >
+                  墨
+                </div>
+              </div>
+
+              <!-- 书案静物微景片容器 -->
+              <div class="w-48 sm:w-64 h-36 sm:h-44 rounded-none overflow-hidden border border-theme-border/70 shadow-inner relative">
+                <img
+                  :src="scholarCornerVignette"
+                  alt="研学书案"
+                  class="w-full h-full object-cover object-center filter saturate-85 brightness-95 dark:brightness-80"
+                />
+                <div class="absolute inset-0 bg-gradient-to-l from-transparent via-transparent to-theme-card/60 pointer-events-none" />
+              </div>
+            </div>
+          </div>
+
+          <!-- 背景柔和景片水印 (融入卡片边缘) -->
+          <div
+            class="absolute right-0 top-0 bottom-0 w-80 sm:w-96 pointer-events-none opacity-15 dark:opacity-8 mix-blend-multiply dark:mix-blend-screen bg-no-repeat bg-right bg-cover"
+            :style="{ backgroundImage: `url(${scholarCornerVignette})` }"
+          />
+        </div>
+      </section>
+
+      <!-- ══════════════════════════════════════════════════════════════
+           2. 继续学习横条 (高约 72px，突出回访研读与长效进度)
+           ══════════════════════════════════════════════════════════════ -->
+      <section class="w-full">
+        <div class="w-full sm:h-[72px] rounded-none border border-theme-border/80 bg-theme-card p-3.5 sm:px-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
+          <div class="flex items-center gap-3.5 min-w-0">
+            <div class="w-10 h-10 rounded-none bg-brand/10 border border-brand/20 flex items-center justify-center shrink-0 text-brand">
+              <BookOpen class="w-5 h-5" />
+            </div>
+            <div class="min-w-0 text-left">
+              <div class="flex items-center gap-2 mb-0.5">
+                <span class="px-1.5 py-0.5 rounded-none text-xs font-sans font-bold bg-brand text-white">继续研读</span>
+                <span class="text-xs sm:text-sm font-serif font-bold text-text-1 truncate">《高等数学 · 极限理论与连续性精解》</span>
+              </div>
+              <p class="text-xs text-text-2 font-sans truncate">
+                进度：第 1/6 题 · 上次正确率 80% · 距掌握仅剩 2 个考点
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            @click="sound.playStampThud(); emit('startSinglePlayer');"
+            class="px-5 py-2.5 rounded-none bg-brand hover:brightness-110 text-white text-xs font-serif font-bold flex items-center gap-1.5 cursor-pointer transition-all shadow-xs shrink-0 active:scale-98"
+          >
+            <span>继续研读</span>
+            <ArrowRight class="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </section>
+
+      <!-- ══════════════════════════════════════════════════════════════
+           3. 核心功能直达枢纽卡 (4 等分卡片，高约 72px，完美匹配高保真设计图)
+           ══════════════════════════════════════════════════════════════ -->
+      <section class="w-full">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <div
+            v-for="hub in ACTION_HUBS"
+            :key="hub.id"
+            @click="hub.action()"
+            class="group p-3.5 sm:p-4 rounded-none border border-theme-border/80 bg-theme-card hover:bg-theme-card-subtle shadow-xs cursor-pointer transition-all duration-200 flex items-center justify-between gap-3 select-none"
+          >
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-9 h-9 rounded-none bg-theme-surface border border-theme-border/70 flex items-center justify-center shrink-0 group-hover:border-brand/40 transition-colors">
+                <component :is="hub.icon" class="w-4 h-4 text-brand" />
+              </div>
+              <div class="min-w-0 text-left">
+                <h3 class="font-serif font-bold text-xs sm:text-sm text-text-1 group-hover:text-brand transition-colors truncate">
+                  {{ hub.title }}
+                </h3>
+                <p class="text-[11px] font-sans text-text-2 truncate">
+                  {{ hub.desc }}
+                </p>
+              </div>
+            </div>
+            <div class="w-6 h-6 rounded-none bg-theme-surface/80 border border-theme-border/50 flex items-center justify-center shrink-0 text-text-3 group-hover:text-brand group-hover:border-brand/40 group-hover:translate-x-0.5 transition-all">
+              <ArrowRight class="w-3 h-3" />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ══════════════════════════════════════════════════════════════
+           4. 主体核心研学区 (严格 2x2 笛卡尔对齐网格，彻底消除高低脚参差)
+           左侧 8 列 (推荐讲义 + 学习进度总览 // 学习闭环 · 步步提升)
+           右侧 4 列 (最近学习 // 开启专属 AI 学习助手)
+           ══════════════════════════════════════════════════════════════ -->
+      <section class="w-full">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-stretch">
+          <!-- ══════════════════════════════════════════════════════════
+               Row 1 Left (8 列): 推荐讲义 (7 列) + 学习进度总览 (5 列)
+               ══════════════════════════════════════════════════════════ -->
+          <div class="lg:col-span-8 grid grid-cols-1 md:grid-cols-12 gap-4 lg:gap-5 items-stretch">
+            <!-- 推荐讲义 (7 列) -->
+            <div class="md:col-span-7 p-4 sm:p-5 rounded-none border border-theme-border/80 bg-theme-card shadow-xs flex flex-col justify-between">
+              <div>
+                <!-- 栏目标题与查看更多 -->
+                <div class="flex items-center justify-between pb-3 border-b border-theme-border/50 mb-3.5">
+                  <div class="flex items-center gap-2">
+                    <span class="text-brand font-serif font-bold text-sm flex items-center gap-1.5">
+                      <Flame class="w-4 h-4 fill-brand/20" />
+                      <span>推荐讲义</span>
+                    </span>
+                    <span class="hidden sm:inline text-xs text-text-2 font-sans">
+                      精选优质讲义，助力高效学习
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    @click="handleScrollToMaterials"
+                    class="text-xs font-serif text-brand hover:brightness-110 font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                  >
+                    <span>查看更多</span>
+                    <ArrowRight class="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                <!-- 4 本立式 3D 实体书架展台 -->
+                <div class="flex flex-col">
+                  <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 items-end pb-1">
+                    <div
+                      v-for="book in FEATURED_BOOKS"
+                      :key="book.id"
+                      @click="handleFeaturedBookClick(book)"
+                      class="group cursor-pointer flex flex-col"
+                    >
+                      <div class="relative w-full transition-all duration-300 group-hover:-translate-y-2 group-hover:drop-shadow-md">
+                        <span
+                          v-if="book.id === 'math_calculus'"
+                          class="absolute -top-1.5 -left-1 px-1.5 py-0.5 rounded-none bg-brand text-white text-[10px] font-sans font-bold shadow-xs z-20 pointer-events-none"
+                        >
+                          热门
+                        </span>
+                        <StudyMaterialCover
+                          :title="book.title"
+                          category="核心讲义"
+                          :academicTheme="book.academicTheme"
+                          :isDark="isDark"
+                          variant="book3d"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- 实木书架层板 (Physical Wood Shelf Plank) -->
+                  <div class="w-full h-2.5 rounded-none bg-gradient-to-b from-[#E7D7C1] via-[#D9C4A8] to-[#C3AA8C] dark:from-[#35251A] dark:via-[#2A1D14] dark:to-[#1D140D] border-t border-[#FFF8EE]/90 dark:border-[#523C2B]/80 shadow-[0_4px_8px_rgba(40,20,10,0.12)] dark:shadow-[0_4px_12px_rgba(0,0,0,0.7)] relative mb-3">
+                    <div class="absolute inset-x-0 bottom-0 h-[1.5px] bg-black/15 dark:bg-black/50" />
+                  </div>
+
+                  <!-- 讲义书名与评价信息 (字号提权至 12px) -->
+                  <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    <div
+                      v-for="book in FEATURED_BOOKS"
+                      :key="book.id"
+                      @click="handleFeaturedBookClick(book)"
+                      class="cursor-pointer group text-left space-y-1"
+                    >
+                      <h4 class="font-serif font-bold text-xs text-text-1 group-hover:text-brand transition-colors line-clamp-2 leading-snug h-8 flex items-start">
+                        {{ book.fullTitle }}
+                      </h4>
+
+                      <div class="flex items-center justify-between text-[11px] text-text-2 font-mono pt-0.5">
+                        <span class="flex items-center gap-1">
+                          <Eye class="w-3 h-3 opacity-70" />
+                          <span>{{ book.views }}</span>
+                        </span>
+
+                        <span class="flex items-center gap-0.5 text-amber-600 dark:text-amber-400 font-bold">
+                          <Star class="w-3 h-3 fill-amber-500/30" />
+                          <span>{{ book.rating }}</span>
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 学习进度总览 (5 列) -->
+            <div class="md:col-span-5 p-4 sm:p-5 rounded-none border border-theme-border/80 bg-theme-card shadow-xs flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between pb-3 border-b border-theme-border/50 mb-3.5">
+                  <div class="flex items-center gap-1.5 text-text-1 font-serif font-bold text-sm">
+                    <BarChart3 class="w-4 h-4 text-brand" />
+                    <span>学习进度总览</span>
+                  </div>
+                  <span class="text-xs font-sans text-text-2 flex items-center gap-1">
+                    <Calendar class="w-3 h-3 text-brand" />
+                    <span>近30天</span>
+                  </span>
+                </div>
+
+                <!-- 核心数据行：左侧环形图 + 右侧三项统计 -->
+                <div class="grid grid-cols-12 gap-3 items-center py-1">
+                  <!-- 环形掌握度进度 -->
+                  <div class="col-span-5 flex flex-col items-center justify-center">
+                    <div class="relative w-18 h-18 sm:w-20 sm:h-20 flex items-center justify-center">
+                      <svg class="w-full h-full -rotate-90" viewBox="0 0 72 72">
+                        <circle
+                          cx="36"
+                          cy="36"
+                          r="30"
+                          class="stroke-theme-border/40"
+                          stroke-width="5"
+                          fill="transparent"
+                        />
+                        <circle
+                          cx="36"
+                          cy="36"
+                          r="30"
+                          class="stroke-brand transition-all duration-700"
+                          stroke-width="5"
+                          stroke-linecap="round"
+                          stroke-dasharray="188.5"
+                          stroke-dashoffset="41.1"
+                          fill="transparent"
+                        />
+                      </svg>
+                      <div class="absolute inset-0 flex flex-col items-center justify-center">
+                        <span class="font-serif font-black text-sm sm:text-base text-text-1">
+                          78.2%
+                        </span>
+                        <span class="text-[10px] font-sans text-text-2">
+                          总体掌握率
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- 右侧三项核心数据 -->
+                  <div class="col-span-7 space-y-2 text-xs font-serif">
+                    <div class="flex items-center justify-between">
+                      <span class="flex items-center gap-1.5 text-text-2">
+                        <BookOpen class="w-3 h-3 text-brand" />
+                        <span>已掌握考点</span>
+                      </span>
+                      <span class="font-bold text-text-1 font-mono">3 / 6</span>
+                    </div>
+
+                    <div class="flex items-center justify-between">
+                      <span class="flex items-center gap-1.5 text-text-2">
+                        <Clock class="w-3 h-3 text-brand" />
+                        <span>累计学习时长</span>
+                      </span>
+                      <span class="font-bold text-text-1 font-mono">12.5 h</span>
+                    </div>
+
+                    <div class="flex items-center justify-between">
+                      <span class="flex items-center gap-1.5 text-text-2">
+                        <Star class="w-3 h-3 text-brand" />
+                        <span>平均正确率</span>
+                      </span>
+                      <span class="font-bold text-text-1 font-mono">76.8%</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 底部专属建议卡片 (点击进入针对练习或分析) -->
+              <div
+                @click="sound.playPaperRustle(); router.push('/practice');"
+                class="mt-3 p-3 rounded-none border border-theme-border/60 bg-theme-surface/70 hover:border-brand/50 cursor-pointer transition-colors group text-left"
+              >
+                <div class="flex items-center gap-1 text-xs font-serif font-bold text-brand mb-0.5">
+                  <Lightbulb class="w-3.5 h-3.5" />
+                  <span>学习建议</span>
+                </div>
+                <p class="text-xs font-sans text-text-2 line-clamp-2 leading-relaxed group-hover:text-text-1 transition-colors">
+                  你在「线性代数」方面仍有提升空间，建议针对矩阵与变换进行专项强化。
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- ══════════════════════════════════════════════════════════
+               Row 1 Right (4 列): 最近学习记录 (高度与 Row 1 Left 严格相等)
+               ══════════════════════════════════════════════════════════ -->
+          <div class="lg:col-span-4 p-4 sm:p-5 rounded-none border border-theme-border/80 bg-theme-card shadow-xs flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between pb-3 border-b border-theme-border/50 mb-3">
+                <div class="flex items-center gap-1.5 text-text-1 font-serif font-bold text-sm">
+                  <Clock class="w-4 h-4 text-brand" />
+                  <span>最近学习</span>
+                </div>
+                <button
+                  type="button"
+                  @click="sound.playPaperRustle(); router.push('/study');"
+                  class="text-xs font-serif text-brand hover:brightness-110 font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                >
+                  <span>更多</span>
+                  <ChevronRight class="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              <!-- 学习历史列表 -->
+              <div class="divide-y divide-theme-border/40 text-left">
+                <div
+                  v-for="act in RECENT_ACTIVITIES"
+                  :key="act.id"
+                  @click="act.onClick()"
+                  class="py-3 flex items-start justify-between gap-2.5 group cursor-pointer"
+                >
+                  <div class="flex items-start gap-2.5 min-w-0 flex-1">
+                    <div class="w-7 h-7 rounded-none bg-theme-surface border border-theme-border/60 flex items-center justify-center shrink-0 mt-0.5 group-hover:border-brand/40 transition-colors">
+                      <component :is="act.icon" class="w-3.5 h-3.5 text-brand" />
+                    </div>
+                    <div class="min-w-0">
+                      <h4 class="text-xs font-serif font-bold text-text-1 group-hover:text-brand transition-colors leading-snug line-clamp-2">
+                        {{ act.title }}
+                      </h4>
+                    </div>
+                  </div>
+                  <span class="text-xs font-mono text-text-3 shrink-0 flex items-center gap-1 pl-1 text-right whitespace-nowrap pt-0.5">
+                    <span>{{ act.timeText }}</span>
+                    <ChevronRight class="w-3 h-3 opacity-50 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ══════════════════════════════════════════════════════════
+               Row 2 Left (8 列): 学习闭环 · 步步提升 (横跨左 8 列)
+               ══════════════════════════════════════════════════════════ -->
+          <div class="lg:col-span-8 rounded-none border border-theme-border/80 bg-theme-card p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3 relative overflow-hidden">
+            <!-- 标题 -->
+            <div class="flex items-center gap-2 self-start sm:self-center shrink-0">
+              <span class="w-2 h-2 rounded-none bg-brand rotate-45" />
+              <h3 class="font-serif font-bold text-xs sm:text-sm text-text-1 tracking-wide">
+                学习闭环 · 步步提升
+              </h3>
+            </div>
+
+            <!-- 4 步流转 -->
+            <div class="flex-1 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-4 w-full px-1">
+              <div
+                v-for="(step, idx) in CLOSED_LOOP_STEPS"
+                :key="step.id"
+                class="flex items-center gap-2 sm:gap-3 flex-1 min-w-[110px]"
+              >
+                <div class="flex items-center gap-2">
+                  <div class="w-7 h-7 rounded-none bg-theme-surface border border-theme-border/70 flex items-center justify-center shrink-0">
+                    <component :is="step.icon" class="w-3.5 h-3.5 text-brand" />
+                  </div>
+                  <div class="text-left">
+                    <h4 class="font-serif font-bold text-xs text-text-1">
+                      {{ step.title }}
+                    </h4>
+                    <p class="text-[11px] font-sans text-text-3">
+                      {{ step.desc }}
+                    </p>
+                  </div>
+                </div>
+
+                <!-- 步骤箭头 (最后一项不显) -->
+                <span
+                  v-if="idx < CLOSED_LOOP_STEPS.length - 1"
+                  class="hidden sm:inline-block text-text-3/50 text-xs mx-auto"
+                >
+                  →
                 </span>
               </div>
             </div>
 
-            <div class="flex items-center justify-between pt-2 border-t border-theme-border">
-              <span class="text-[11px] font-serif text-theme-muted">
-                {{ caseItem.statusText }}
-              </span>
-              <div class="w-6 h-6 rounded-md border border-theme-border bg-theme-card-subtle text-theme-muted group-hover:bg-theme-accent group-hover:border-theme-accent group-hover:text-white flex items-center justify-center transition-all">
-                <ChevronRight class="w-3.5 h-3.5 stroke-2" />
+            <!-- 了解更多按钮 -->
+            <button
+              type="button"
+              @click="showProductClosedLoopModal = true"
+              class="text-xs font-serif text-brand hover:brightness-110 font-bold flex items-center gap-1 cursor-pointer transition-colors shrink-0"
+            >
+              <span>更多</span>
+              <ChevronRight class="w-3.5 h-3.5" />
+            </button>
+
+            <!-- 背景景片水印 -->
+            <div
+              class="absolute right-0 top-0 bottom-0 w-64 pointer-events-none opacity-10 dark:opacity-5 mix-blend-multiply dark:mix-blend-screen bg-no-repeat bg-right bg-cover"
+              :style="{ backgroundImage: `url(${scholarCornerVignette})` }"
+            />
+          </div>
+
+          <!-- ══════════════════════════════════════════════════════════
+               Row 2 Right (4 列): 开启专属 AI 学习助手 (高度与 Row 2 Left 严格相等)
+               ══════════════════════════════════════════════════════════ -->
+          <div
+            @click="showProductClosedLoopModal = true; sound.playPaperRustle();"
+            class="lg:col-span-4 group p-4 sm:p-5 rounded-none border border-theme-border/80 bg-gradient-to-br from-[#3D2316] via-[#2D1A10] to-[#1C1009] text-[#F3EADA] shadow-xs relative overflow-hidden cursor-pointer hover:shadow-md transition-all select-none text-left flex items-center justify-between"
+          >
+            <div class="relative z-10 space-y-1 max-w-[70%]">
+              <h4 class="font-serif font-bold text-xs sm:text-sm text-white flex items-center gap-1.5">
+                <Sparkles class="w-4 h-4 text-amber-300" />
+                <span>开启专属 AI 学习助手</span>
+              </h4>
+              <p class="text-xs font-sans text-[#E0D2C2] leading-tight">
+                智能诊断 · 精准推荐 · 考点速测
+              </p>
+              <div class="pt-0.5">
+                <span class="inline-flex items-center gap-1 text-xs font-serif font-bold text-amber-200 group-hover:text-amber-100 group-hover:translate-x-0.5 transition-all">
+                  <span>立即体验</span>
+                  <ArrowRight class="w-3 h-3" />
+                </span>
               </div>
+            </div>
+
+            <!-- 背景书本线框微缩装饰 -->
+            <div class="opacity-25 group-hover:opacity-40 transition-opacity pointer-events-none pr-1">
+              <BookOpen class="w-14 h-14 text-amber-200 stroke-1" />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ══════════════════════════════════════════════════════════════
+           5. 研读书架 · 讲义文库 (核心学术抽印本卡片流)
+           ══════════════════════════════════════════════════════════════ -->
+      <section id="study-materials-section" class="w-full pt-2">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5">
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="text-base sm:text-lg font-bold text-text-1 tracking-wide">
+                研读书架 · 讲义文库
+              </h2>
+              <span class="text-xs text-text-2 font-sans">
+                | 精选收录讲义，开卷进入对开精读与考点研答
+              </span>
+            </div>
+
+            <!-- 学科分类筛选切角小标签 -->
+            <div class="flex items-center gap-1.5 mt-2.5 flex-wrap">
+              <button
+                v-for="cat in CATEGORIES"
+                :key="cat"
+                type="button"
+                @click="selectedCategory = cat"
+                class="px-3 py-1 text-xs font-serif rounded-none transition-colors cursor-pointer border"
+                :class="selectedCategory === cat ? 'bg-brand text-white border-brand font-bold' : 'bg-theme-surface/70 text-text-2 border-theme-border/60 hover:text-text-1'"
+              >
+                {{ cat }}
+              </button>
+            </div>
+          </div>
+
+          <!-- 搜索栏与导入操作 -->
+          <div class="flex items-center gap-2 self-start md:self-end">
+            <div class="relative w-full sm:w-64">
+              <Search class="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-text-3" />
+              <input
+                type="text"
+                v-model="searchQuery"
+                placeholder="搜索文献、考点、编号..."
+                class="w-full pl-8 pr-3 py-1.5 text-xs font-sans rounded-none border border-theme-border/80 bg-theme-surface text-text-1 placeholder:text-text-3/60 focus:outline-hidden focus:border-brand transition-colors"
+              />
+            </div>
+
+            <button
+              type="button"
+              @click="sound.playPaperRustle(); emit('openStudio');"
+              class="text-xs font-serif text-brand hover:brightness-110 font-bold flex items-center gap-1 shrink-0 px-2.5 py-1.5 rounded-none border border-brand/30 bg-brand/10 cursor-pointer transition-colors"
+            >
+              <FileText class="w-3.5 h-3.5" />
+              <span>导入文献</span>
+            </button>
+          </div>
+        </div>
+
+      <!-- 讲义卡片网格 (4 列抽印本卡片) -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div
+          v-for="mat in filteredMaterials"
+          :key="mat.id"
+          @click="handleMaterialCardClick(mat)"
+          class="case-card group cursor-pointer text-left"
+        >
+          <!-- 典雅抽印本封面 -->
+          <StudyMaterialCover
+            :title="mat.title"
+            :category="mat.category"
+            :serialCode="mat.serialCode"
+            :academicTheme="mat.academicTheme"
+            :masteryRate="mat.masteryRate"
+            :isDark="isDark"
+            variant="standard"
+          />
+
+          <!-- 卡片下半部 -->
+          <div class="p-3.5 flex flex-col justify-between flex-1 bg-theme-surface">
+            <div>
+              <h3 class="font-serif font-bold text-xs sm:text-sm text-text-1 group-hover:text-brand transition-colors mb-2 line-clamp-2 leading-snug min-w-0">
+                {{ mat.title }}
+              </h3>
+
+              <!-- 考点标签 (克制小方块) -->
+              <div class="flex flex-wrap items-center gap-1 mb-2.5">
+                <span
+                  v-for="tag in mat.tags"
+                  :key="tag"
+                  class="px-1.5 py-0.5 text-xs border border-theme-border/60 text-text-2 rounded-none font-sans"
+                >
+                  {{ tag }}
+                </span>
+              </div>
+
+              <!-- 梗概描述 (易读无衬线) -->
+              <p class="text-xs text-text-2 font-sans leading-relaxed line-clamp-2 mb-3">
+                {{ mat.description }}
+              </p>
+            </div>
+
+            <!-- 底栏：闭环指标与行动 -->
+            <div class="pt-2.5 border-t border-theme-border/50 flex items-center justify-between text-xs font-serif">
+              <span class="text-text-2 font-mono text-xs">
+                {{ mat.knowledgeCount }} 考点 · {{ mat.reviewCount }} 次研读
+              </span>
+
+              <span class="font-bold flex items-center gap-1 text-brand text-xs">
+                <span>进入研读</span>
+                <ArrowRight class="w-3 h-3" />
+              </span>
             </div>
           </div>
         </div>
       </div>
     </section>
+    </main>
 
-    <!-- 5. CASE DETAIL / PLAY MODAL -->
+    <!-- 6. 产品核心闭环说明弹窗 (学习闭环而非 AI 解说) -->
     <div
-      v-if="selectedCaseModal"
-      class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 font-serif"
+      v-if="showProductClosedLoopModal"
+      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+      @click.self="showProductClosedLoopModal = false"
     >
-      <div class="w-full max-w-lg rounded-2xl border border-theme-border bg-theme-card text-theme-ink p-6 shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-200">
-        <div class="flex items-center justify-between pb-3 border-b border-theme-border">
+      <div
+        class="w-full max-w-xl rounded-none border border-theme-border/80 bg-theme-card p-6 sm:p-7 shadow-xl relative space-y-5 text-theme-ink font-serif"
+      >
+        <div class="flex items-center justify-between pb-3 border-b border-theme-border/60">
           <div class="flex items-center gap-2">
-            <span class="w-2 h-2 rounded-full bg-theme-accent" />
-            <h3 class="font-serif font-black text-lg text-theme-ink">
-              {{ selectedCaseModal.title }}
-            </h3>
-          </div>
-          <button
-            type="button"
-            @click="selectedCaseModal = null"
-            class="p-1 rounded opacity-60 hover:opacity-100 transition cursor-pointer text-theme-muted hover:text-theme-ink"
-          >
-            <X class="w-5 h-5" />
-          </button>
-        </div>
-
-        <div class="h-44 w-full rounded-xl overflow-hidden border border-theme-border relative">
-          <img
-            :src="selectedCaseModal.image"
-            :alt="selectedCaseModal.title"
-            class="w-full h-full object-cover"
-          />
-          <div class="absolute top-3 left-3 flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/75 text-white text-xs font-mono">
-            <Flame class="w-3 h-3 text-theme-accent fill-current" />
-            <span>热度 {{ selectedCaseModal.heat }}</span>
-          </div>
-        </div>
-
-        <div class="space-y-2">
-          <div class="flex items-center gap-2">
-            <span
-              v-for="tag in selectedCaseModal.tags"
-              :key="tag"
-              class="tag-pill text-theme-accent"
-            >
-              {{ tag }}
+            <span class="w-7 h-7 rounded-none bg-theme-accent/15 text-theme-accent flex items-center justify-center">
+              <Layers class="w-4 h-4" />
             </span>
+            <div>
+              <h3 class="font-bold text-base text-theme-ink">
+                墨简研习 · 核心学习闭环
+              </h3>
+              <p class="text-[11px] font-sans text-theme-muted">
+                四位一体学术研学工程：从文献精读至长效掌握决策
+              </p>
+            </div>
           </div>
-          <p class="text-xs font-serif leading-relaxed text-theme-secondary">
-            {{ selectedCaseModal.description }}
-          </p>
+          <button
+            type="button"
+            @click="showProductClosedLoopModal = false"
+            class="p-1 text-theme-muted hover:text-theme-ink cursor-pointer"
+          >
+            <X class="w-4 h-4" />
+          </button>
         </div>
 
-        <div class="flex flex-col sm:flex-row items-center gap-3 pt-3 border-t border-theme-border">
-          <button
-            v-if="selectedCaseModal.isPlayable"
-            type="button"
-            @click="handlePlayCaseDirect(selectedCaseModal)"
-            class="portal-modal-primary-btn"
-          >
-            <Play class="w-4 h-4 fill-current" />
-            <span>立即开始现场调查</span>
-          </button>
-          <button
-            v-else
-            type="button"
-            @click="handleExploreCaseInStudio(selectedCaseModal)"
-            class="portal-modal-secondary-btn"
-          >
-            <GitGraph class="w-4 h-4 text-theme-accent" />
-            <span>在创作工坊中解析 / 完善</span>
-          </button>
+        <!-- 4 步闭环卡片流 -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 font-sans text-xs">
+          <div class="p-3 rounded-none border border-theme-border/60 bg-theme-surface space-y-1">
+            <div class="flex items-center gap-2 text-theme-accent font-bold font-serif">
+              <span class="w-5 h-5 rounded-none bg-theme-accent/15 text-theme-accent flex items-center justify-center text-[11px] font-mono">1</span>
+              <span>讲义原文 (Text)</span>
+            </div>
+            <p class="text-theme-secondary leading-relaxed text-[11px]">
+              以真实书本装帧承载讲义原貌，保留章节结构与 LaTeX 数学公式严密排版。
+            </p>
+          </div>
 
+          <div class="p-3 rounded-none border border-theme-border/60 bg-theme-surface space-y-1">
+            <div class="flex items-center gap-2 text-theme-accent font-bold font-serif">
+              <span class="w-5 h-5 rounded-none bg-theme-accent/15 text-theme-accent flex items-center justify-center text-[11px] font-mono">2</span>
+              <span>考点解构 (Deconstruct)</span>
+            </div>
+            <p class="text-theme-secondary leading-relaxed text-[11px]">
+              智能提炼段落核心定理与定义，逐条生成具备原文锚定关系的知识点树。
+            </p>
+          </div>
+
+          <div class="p-3 rounded-none border border-theme-border/60 bg-theme-surface space-y-1">
+            <div class="flex items-center gap-2 text-theme-accent font-bold font-serif">
+              <span class="w-5 h-5 rounded-none bg-theme-accent/15 text-theme-accent flex items-center justify-center text-[11px] font-mono">3</span>
+              <span>研习答题 (Solve & Prove)</span>
+            </div>
+            <p class="text-theme-secondary leading-relaxed text-[11px]">
+              对开书卷边读边答，每道考题均能一键回跳原文出处，由真实后端校验溯源。
+            </p>
+          </div>
+
+          <div class="p-3 rounded-none border border-theme-border/60 bg-theme-surface space-y-1">
+            <div class="flex items-center gap-2 text-theme-accent font-bold font-serif">
+              <span class="w-5 h-5 rounded-none bg-theme-accent/15 text-theme-accent flex items-center justify-center text-[11px] font-mono">4</span>
+              <span>掌握度分析 (Analytics)</span>
+            </div>
+            <p class="text-theme-secondary leading-relaxed text-[11px]">
+              六维雷达与单色深浅柱状图定位薄弱项，直接推导针对性强化复习决策。
+            </p>
+          </div>
+        </div>
+
+        <div class="pt-2 flex justify-end">
           <button
             type="button"
-            @click="sound.playHeartbeatTick(); selectedCaseModal = null; emit('openLobby');"
-            class="portal-modal-aux-btn"
+            @click="showProductClosedLoopModal = false; handleStartStudy(STUDY_MATERIALS_DATA[0])"
+            class="px-5 py-2 text-xs font-bold bg-theme-accent hover:bg-theme-accent-hover text-white rounded-none cursor-pointer transition-colors"
           >
-            <Users class="w-3.5 h-3.5 text-theme-accent" />
-            <span>联机大厅</span>
+            立即开卷体验闭环
           </button>
         </div>
       </div>
     </div>
 
-    <!-- 6. FOOTER -->
-    <footer class="mt-auto border-t border-theme-border bg-theme-card-subtle py-6 px-6 sm:px-10 text-xs font-serif text-theme-muted flex flex-col sm:flex-row items-center justify-between gap-3 transition-colors duration-300">
-      <div class="flex items-center gap-3">
-        <span>AI Detective · 智能探案平台</span>
-        <span>•</span>
-        <span class="text-[11px]">案卷脉络自主演绎</span>
-        <span>•</span>
-        <span class="text-[11px]">确定性规则验证引擎</span>
+    <!-- 7. 讲义研习弹窗 (克制微角) -->
+    <div
+      v-if="selectedMaterialModal"
+      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+      @click.self="selectedMaterialModal = null"
+    >
+      <div
+        class="w-full max-w-md rounded-none border border-theme-border/80 bg-theme-card p-6 shadow-xl relative space-y-4 text-theme-ink"
+      >
+        <div class="flex items-center justify-between pb-2.5 border-b border-theme-border/60">
+          <h3 class="font-bold text-sm text-theme-ink">
+            开启文献研读
+          </h3>
+          <button
+            type="button"
+            @click="selectedMaterialModal = null"
+            class="p-1 text-theme-muted hover:text-theme-ink cursor-pointer"
+          >
+            <X class="w-4 h-4" />
+          </button>
+        </div>
+
+        <div class="w-full rounded-none overflow-hidden border border-theme-border/80">
+          <StudyMaterialCover
+            :title="selectedMaterialModal.title"
+            :category="selectedMaterialModal.category"
+            :serialCode="selectedMaterialModal.serialCode"
+            :academicTheme="selectedMaterialModal.academicTheme"
+            :masteryRate="selectedMaterialModal.masteryRate"
+            :isDark="isDark"
+            variant="standard"
+          />
+        </div>
+
+        <div>
+          <h4 class="font-bold text-sm mb-1 text-theme-ink">
+            {{ selectedMaterialModal.title }}
+          </h4>
+          <p class="text-xs text-theme-secondary font-sans leading-relaxed">
+            {{ selectedMaterialModal.description }}
+          </p>
+        </div>
+
+        <div class="flex items-center justify-between pt-3 border-t border-theme-border/60 text-xs">
+          <button
+            type="button"
+            @click="handleExploreInStudio(selectedMaterialModal)"
+            class="px-3.5 py-1.5 rounded-none border border-theme-border hover:border-theme-accent bg-theme-surface text-theme-secondary hover:text-theme-accent flex items-center gap-1.5 cursor-pointer transition-colors"
+          >
+            <FileText class="w-3.5 h-3.5" />
+            <span>考点解析工坊</span>
+          </button>
+
+          <button
+            type="button"
+            @click="handleStartStudy(selectedMaterialModal)"
+            class="px-5 py-1.5 rounded-none font-bold bg-theme-accent hover:bg-theme-accent-hover text-white flex items-center gap-1.5 cursor-pointer transition-colors shadow-xs"
+          >
+            <BookOpen class="w-3.5 h-3.5" />
+            <span>进入研读答题</span>
+          </button>
+        </div>
       </div>
-      <div class="text-[11px] opacity-75">
-        同一张侦探书桌 · 白昼与暗夜沉浸推演
-      </div>
-    </footer>
+    </div>
   </div>
 </template>
 
 <style scoped>
 @reference "../../index.css";
 
-.portal-hero-section {
-  @apply relative w-full h-135 sm:h-145 lg:h-155 overflow-hidden flex items-center;
-}
-
-.portal-hero-backdrop {
-  @apply absolute inset-0 pointer-events-none;
-}
-
-.portal-hero-img {
-  @apply absolute inset-0 w-full h-full object-cover object-center scale-105 transition-all duration-700 dark:brightness-95 dark:contrast-105 brightness-105 contrast-95 sepia-[0.2];
-}
-
-.portal-hero-mask {
-  @apply absolute inset-0 transition-colors duration-500;
-  background:
-    linear-gradient(to right, var(--bg-overlay, var(--bg-desk)) 0%, rgba(0, 0, 0, 0) 70%),
-    linear-gradient(to top, var(--bg-desk) 0%, rgba(0, 0, 0, 0) 50%);
-}
-
-.nav-icon-btn {
-  @apply p-2 rounded-full border border-theme-border bg-theme-surface hover:bg-theme-card-subtle text-theme-muted hover:text-theme-accent transition cursor-pointer;
-}
-
-.portal-theme-switch-btn {
-  @apply px-3 py-1 rounded-full flex items-center gap-1.5 transition text-xs font-serif font-bold cursor-pointer text-theme-muted hover:text-theme-ink;
-}
-
-.portal-theme-switch-btn.is-active {
-  @apply bg-theme-accent text-white shadow-xs;
-}
-
-.portal-sim-btn {
-  @apply flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-theme-accent/30 bg-theme-accent/15 text-theme-accent hover:bg-theme-accent/25 text-xs font-mono transition cursor-pointer active:scale-95 shadow-xs;
-}
-
-.portal-profile-btn {
-  @apply flex items-center gap-2 px-2 py-1 rounded-full border border-theme-border bg-theme-surface text-theme-ink hover:border-theme-accent transition cursor-pointer active:scale-95 shadow-xs;
-}
-
-.portal-modal-primary-btn {
-  @apply w-full sm:flex-1 flex items-center justify-center gap-2 py-3 rounded-[10px] font-serif font-bold text-xs bg-theme-accent hover:bg-theme-accent-hover text-white shadow-[0_3px_0_var(--color-accent-hover)] active:translate-y-[3px] active:shadow-none cursor-pointer transition-all;
-}
-
-.portal-modal-secondary-btn {
-  @apply w-full sm:flex-1 flex items-center justify-center gap-2 py-3 rounded-[10px] font-serif font-bold text-xs border border-theme-border bg-theme-surface hover:bg-theme-card-subtle text-theme-accent cursor-pointer transition-all;
-}
-
-.portal-modal-aux-btn {
-  @apply w-full sm:w-auto px-4 py-3 rounded-[10px] border border-theme-border bg-theme-surface hover:bg-theme-card-subtle text-theme-secondary hover:text-theme-ink text-xs font-serif cursor-pointer transition-colors flex items-center justify-center gap-1.5;
-}
-
+/* 抽印本卡片基础 */
 .case-card {
-  @apply relative rounded-xl overflow-hidden border border-theme-border bg-theme-surface hover:border-theme-accent/60 transition-all duration-300 shadow-sm flex flex-col justify-between cursor-pointer;
+  border-radius: 0;
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-card);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s ease;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
-.tag-pill {
-  @apply px-2 py-0.5 rounded text-[10px] font-serif bg-theme-card-subtle border border-theme-border text-theme-muted;
+.case-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--color-primary);
+  box-shadow: 0 10px 20px -5px rgba(0, 0, 0, 0.1);
 }
 
-/* ── 案卷复古材质按钮 (Tactile Dossier Stamped & Kraft Buttons) ── */
-.dossier-hero-btn-primary {
-  @apply relative inline-flex items-center justify-center gap-2.5 px-8 h-12 font-serif font-bold text-sm tracking-[0.18em] cursor-pointer select-none transition-all duration-150;
-  background-image: url('../../assets/images/btn_cinnabar_seal.png');
-  background-size: 100% 100%;
-  background-position: center;
-  background-repeat: no-repeat;
-  color: #FFF5EA;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
-  filter: drop-shadow(0 4px 6px rgba(45, 16, 10, 0.35));
+:global([data-theme="dark"]) .case-card:hover,
+:global(.dark) .case-card:hover {
+  box-shadow: 0 12px 24px -5px rgba(0, 0, 0, 0.6);
 }
 
-.dossier-hero-btn-primary:hover {
-  transform: translateY(-1px);
-  filter: drop-shadow(0 6px 14px rgba(45, 16, 10, 0.45)) brightness(1.08);
-}
-
-.dossier-hero-btn-primary:active {
-  transform: translateY(2px);
-  filter: drop-shadow(0 1px 2px rgba(45, 16, 10, 0.4)) brightness(0.96);
-}
-
-:global([data-theme="dark"]) .dossier-hero-btn-primary,
-:global(.dark) .dossier-hero-btn-primary {
-  background-image: url('../../assets/images/btn_brass_seal.png');
-  color: #1A1208;
-  text-shadow: 0 1px 1px rgba(255, 240, 200, 0.55);
-  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.75));
-}
-
-:global([data-theme="dark"]) .dossier-hero-btn-primary:hover,
-:global(.dark) .dossier-hero-btn-primary:hover {
-  filter: drop-shadow(0 6px 16px rgba(201, 148, 45, 0.35)) brightness(1.12);
-}
-
-.dossier-hero-btn-secondary {
-  @apply relative inline-flex items-center justify-center gap-2 px-7 h-12 font-serif font-bold text-sm tracking-wider cursor-pointer select-none transition-all duration-150;
-  background-image: url('../../assets/images/btn_paper_label.png');
-  background-size: 100% 100%;
-  background-position: center;
-  background-repeat: no-repeat;
-  color: #38281B;
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.6);
-  filter: drop-shadow(0 3px 6px rgba(45, 30, 15, 0.16));
-}
-
-.dossier-hero-btn-secondary:hover {
-  transform: translateY(-1px);
-  filter: drop-shadow(0 5px 12px rgba(45, 30, 15, 0.24)) brightness(1.04);
-}
-
-.dossier-hero-btn-secondary:active {
-  transform: translateY(2px);
-  filter: drop-shadow(0 1px 2px rgba(45, 30, 15, 0.2)) brightness(0.96);
-}
-
-:global([data-theme="dark"]) .dossier-hero-btn-secondary,
-:global(.dark) .dossier-hero-btn-secondary {
-  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.65)) contrast(0.95) brightness(0.92);
+/* 竖排文字 */
+.writing-vertical-rl {
+  writing-mode: vertical-rl;
 }
 </style>

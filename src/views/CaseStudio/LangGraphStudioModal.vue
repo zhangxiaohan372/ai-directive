@@ -1166,11 +1166,85 @@ const getNodeStatusPillClass = (status: string) => {
 }
 
 .langgraph-btn-primary {
-  @apply px-4 py-1.5 rounded-lg text-xs font-bold transition shadow-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50 bg-theme-accent hover:opacity-90 text-white;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  height: 32px;
+  padding: 0 0.875rem;
+  background-image: url('../../assets/images/btn_cinnabar_seal.png');
+  background-size: 100% 100%;
+  background-position: center;
+  background-repeat: no-repeat;
+  color: #FFF5EA;
+  font-family: serif;
+  font-weight: 700;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+  filter: drop-shadow(0 2px 4px rgba(45, 16, 10, 0.3));
+  transition: all 0.15s ease;
+  cursor: pointer;
+  user-select: none;
+}
+
+.langgraph-btn-primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: drop-shadow(0 4px 8px rgba(45, 16, 10, 0.4)) brightness(1.08);
+}
+
+.langgraph-btn-primary:active:not(:disabled) {
+  transform: translateY(1.5px);
+  filter: drop-shadow(0 1px 2px rgba(45, 16, 10, 0.35)) brightness(0.96);
+}
+
+.langgraph-btn-primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  filter: grayscale(0.5);
+}
+
+:global([data-theme="dark"]) .langgraph-btn-primary,
+:global(.dark) .langgraph-btn-primary {
+  background-image: url('../../assets/images/btn_brass_seal.png');
+  color: #1A1208;
+  text-shadow: 0 1px 1px rgba(255, 240, 200, 0.55);
 }
 
 .langgraph-btn-secondary {
-  @apply px-3 py-1.5 rounded-lg border border-theme-border bg-theme-surface hover:bg-theme-card-subtle text-theme-ink font-medium text-xs transition cursor-pointer flex items-center gap-1.5 disabled:opacity-40;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  height: 32px;
+  padding: 0 0.75rem;
+  background-image: url('../../assets/images/btn_paper_label.png');
+  background-size: 100% 100%;
+  background-position: center;
+  background-repeat: no-repeat;
+  color: #38281B;
+  font-family: serif;
+  font-weight: 600;
+  font-size: 0.75rem;
+  filter: drop-shadow(0 2px 4px rgba(45, 30, 15, 0.15));
+  transition: all 0.15s ease;
+  cursor: pointer;
+  user-select: none;
+}
+
+.langgraph-btn-secondary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: drop-shadow(0 4px 8px rgba(45, 30, 15, 0.22)) brightness(1.04);
+}
+
+.langgraph-btn-secondary:active:not(:disabled) {
+  transform: translateY(1.5px);
+  filter: drop-shadow(0 1px 2px rgba(45, 30, 15, 0.2)) brightness(0.96);
+}
+
+.langgraph-btn-secondary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .langgraph-preset-chip {

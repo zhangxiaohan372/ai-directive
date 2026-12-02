@@ -21,6 +21,12 @@ declare module '*.svg' {
   export default src;
 }
 
+declare module 'mammoth' {
+  const mammoth: any;
+  export default mammoth;
+  export function extractRawText(options: { arrayBuffer: ArrayBuffer }): Promise<{ value: string; messages: any[] }>;
+}
+
 interface ImportMetaEnv {
   readonly VITE_API_BASE_URL?: string;
 }

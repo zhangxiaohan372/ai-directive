@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue';
-import loginBgImage from '../../assets/images/login_bg_mystery_desk.jpg';
-import loginBgDayDesk from '../../assets/images/login_bg_day_desk.jpg';
-import loginPaperBg from '../../assets/images/login_paper_dossier_bg.png';
+import scholarDeskDarkBg from '../../assets/images/scholar_desk_dark_bg.jpg';
+import scholarDeskLightBg from '../../assets/images/scholar_desk_light_bg.jpg';
 import { useAuth, type DetectiveUser } from '../../composables/useAuth';
 import { sound } from '../../utils/audio';
 import {
@@ -17,8 +16,9 @@ import {
   ArrowRight,
   AlertCircle,
   CheckCircle2,
-  Compass,
-  PenTool,
+  BookOpen,
+  FileCheck2,
+  Sparkles,
 } from 'lucide-vue-next';
 
 interface Props {
@@ -57,65 +57,26 @@ const errorMessage = ref('');
 const successMessage = ref('');
 const isMuted = ref(sound.getIsMuted());
 
+const fillDemoAccount = () => {
+  sound.playPaperRustle();
+  badgeInput.value = 'demo_student';
+  passcodeInput.value = '123456';
+  nicknameInput.value = '研习生 · 墨白';
+  errorMessage.value = '';
+  successMessage.value = '已填入演示学员凭证，点击下方按钮即可登录！';
+};
+
 const isDark = computed(() => props.themeMode === 'dark');
 
 // ─────────────────────────────────────────────────
 // 计算样式：严格遵循 SKILL.md 双主题与纸面 Token 规范
 // ─────────────────────────────────────────────────
 
-/** 全屏侦探书桌背景：白昼为晨光橡木书桌，暗夜为台灯雨夜书房 */
+/** 全屏学者书桌背景：白昼为暖浅实木案台，暗夜为台灯书斋 */
 const deskBgStyle = computed(() => ({
-  backgroundImage: `url(${isDark.value ? loginBgImage : loginBgDayDesk})`,
-}));
-
-/** 真实对开牛皮纸底图图层样式：白昼明亮浅牛皮纸，暗夜深色老牛皮案卷 */
-const paperImageStyle = computed(() => ({
-  backgroundImage: `url(${loginPaperBg})`,
-  backgroundSize: '100% 100%',
-  backgroundRepeat: 'no-repeat',
+  backgroundImage: `url(${isDark.value ? scholarDeskDarkBg : scholarDeskLightBg})`,
+  backgroundSize: 'cover',
   backgroundPosition: 'center',
-  filter: isDark.value
-    ? 'brightness(0.22) contrast(1.22) sepia(0.18)'
-    : 'brightness(1.02) contrast(1.02)',
-  transition: 'filter 0.35s ease',
-}));
-
-/** 撕边毛边投影（使用 drop-shadow 沿透明撕边边缘自然扩散） */
-const cardContainerStyle = computed(() => ({
-  filter: isDark.value
-    ? 'drop-shadow(0 28px 48px rgba(0,0,0,0.92)) drop-shadow(0 8px 18px rgba(0,0,0,0.75))'
-    : 'drop-shadow(0 20px 32px rgba(90,60,30,0.22)) drop-shadow(0 6px 14px rgba(90,60,30,0.14))',
-}));
-
-/** 顶部固定胶带 */
-const tapeStyle = computed(() => ({
-  background: isDark.value ? 'rgba(215, 190, 130, 0.32)' : 'rgba(235, 215, 165, 0.72)',
-  border: isDark.value ? '1px solid rgba(215, 190, 130, 0.35)' : '1px solid rgba(185, 155, 105, 0.48)',
-  boxShadow: isDark.value ? '0 2px 8px rgba(0,0,0,0.5)' : '0 2px 6px rgba(0,0,0,0.18)',
-  backdropFilter: 'blur(1.5px)',
-}));
-
-/** 橡皮图章（双线框小标签）：白昼朱红印泥，暗夜古董金印 */
-const rubberStampStyle = computed(() => ({
-  borderColor: isDark.value ? '#DFB36C' : '#7E2F22',
-  color: isDark.value ? '#DFB36C' : '#7E2F22',
-  backgroundColor: isDark.value ? 'rgba(223, 179, 108, 0.12)' : 'rgba(126, 47, 34, 0.08)',
-  letterSpacing: '0.12em',
-}));
-
-/** 火漆印章样式 */
-const waxSealStyle = computed(() => ({
-  border: '2px dashed ' + (is401Expired.value
-    ? (isDark.value ? 'rgba(240,160,142,0.85)' : 'rgba(180,45,28,0.85)')
-    : (isDark.value ? 'rgba(223,179,108,0.7)' : 'rgba(126,47,34,0.65)')),
-  color: is401Expired.value
-    ? '#FFF'
-    : (isDark.value ? '#DFB36C' : '#7E2F22'),
-  background: is401Expired.value
-    ? (isDark.value
-        ? 'linear-gradient(135deg,#A82816,#841E10,#5C1208)'
-        : 'linear-gradient(135deg,#8F2414,#6D1A0C,#4A1208)')
-    : 'transparent',
 }));
 
 // ── 纸面墨水字迹色彩（严格对应 SKILL.md 纸面 Token，对比度 ≥ 4.5:1，暗夜超高对比度清晰化） ──
@@ -123,12 +84,12 @@ const waxSealStyle = computed(() => ({
 const inkText = computed(() => (isDark.value ? '#FAF4EC' : '#2B2016'));
 const inkMuted = computed(() => (isDark.value ? '#DDD0BD' : '#4A3822'));
 const inkFaint = computed(() => (isDark.value ? '#C2AF94' : '#6B5539'));
-const inkLine = computed(() => (isDark.value ? 'rgba(223, 179, 108, 0.45)' : 'rgba(60, 36, 16, 0.38)'));
+const inkLine = computed(() => (isDark.value ? 'rgba(212, 162, 68, 0.45)' : 'rgba(60, 36, 16, 0.38)'));
 
 const dashedBorderStyle = computed(() => ({
   borderTopStyle: 'dashed' as const,
   borderTopColor: inkLine.value,
-  borderTopWidth: '1.5px',
+  borderTopWidth: '1px',
 }));
 
 const placeholderColor = computed(() => (
@@ -151,12 +112,12 @@ const switchMode = (mode: 'login' | 'register') => {
 const handleSubmit = async () => {
   if (!badgeInput.value.trim()) {
     sound.playHeartbeatTick();
-    errorMessage.value = authMode.value === 'login' ? '请输入侦探警号/通行代号。' : '请设置侦探警号/通行代号。';
+    errorMessage.value = authMode.value === 'login' ? '请输入学号 / 研习账号。' : '请设置学号 / 研习账号。';
     return;
   }
   if (!passcodeInput.value.trim()) {
     sound.playHeartbeatTick();
-    errorMessage.value = '请输入通行口令。';
+    errorMessage.value = '请输入研习密码。';
     return;
   }
 
@@ -197,84 +158,58 @@ const handleSubmit = async () => {
     v-if="isLoginModalOpen"
     class="fixed inset-0 z-50 flex flex-col font-serif overflow-hidden animate-fade-in"
   >
-    <!-- ── 全屏背景：侦探书桌 + 暗角 ── -->
+    <!-- ── 全屏背景：研学书桌 + 柔和暗角 ── -->
     <div class="fixed inset-0 bg-cover bg-center pointer-events-none transition-all duration-500" :style="deskBgStyle">
       <div
-        class="absolute inset-0 transition-colors duration-500"
-        :class="isDark
-          ? 'bg-linear-to-br from-[#0C0A09]/95 via-[#0C0A09]/85 to-[#120F0D]/95'
-          : 'bg-linear-to-br from-[#FAF5EE]/75 via-[#F5EFE6]/60 to-[#EAE0D2]/75'"
-      />
-      <div
-        class="absolute inset-0 transition-opacity duration-500"
-        :class="isDark
-          ? 'bg-[radial-gradient(ellipse_at_center,transparent_30%,#000_100%)] opacity-70'
-          : 'bg-[radial-gradient(circle_at_50%_20%,rgba(255,255,255,0.7)_0%,rgba(245,239,230,0.45)_50%,rgba(225,210,195,0.7)_100%)] opacity-85'"
+        class="absolute inset-0 bg-theme-desk/85 backdrop-blur-xs transition-colors duration-500"
       />
     </div>
 
     <!-- ── 全站统一品牌顶栏 ── -->
     <header
-      class="relative z-30 h-14 px-6 sm:px-10 border-b flex items-center justify-between shrink-0 backdrop-blur-md transition-colors duration-300"
-      :class="isDark ? 'bg-[#120F0D]/95 border-[#2C2117]' : 'bg-[#FAF7F2]/95 border-[#E8DFD5]'"
+      class="relative z-30 h-14 px-6 sm:px-10 border-b border-theme-border bg-theme-card/95 flex items-center justify-between shrink-0 backdrop-blur-md transition-colors duration-300"
     >
       <div class="flex items-center gap-3">
         <div
-          class="w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 shadow-xs transition-colors"
-          :class="isDark
-            ? 'bg-linear-to-br from-[#2D2117] to-[#0D0906] border-[#543F2A] text-[#DFB36C]'
-            : 'bg-[#8B3A2B] border-[#70281B] text-[#FAF0E0]'"
+          class="w-8 h-8 rounded-lg border border-theme-border bg-theme-surface text-theme-accent flex items-center justify-center shrink-0 shadow-xs transition-colors"
         >
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="11" cy="11" r="8" />
-            <line x1="21" y1="21" x2="16.65" y2="16.65" />
-          </svg>
+          <BookOpen class="w-4 h-4" />
         </div>
         <div>
-          <span class="font-serif font-black text-sm tracking-wide"
-            :class="isDark ? 'text-[#F3EFEA]' : 'text-[#2C241E]'">AI Detective</span>
-          <span class="ml-2 text-xs font-serif"
-            :class="isDark ? 'text-[#A89073]' : 'text-[#6E5F52]'">· 通行与创作者枢纽</span>
+          <span class="font-serif font-black text-sm tracking-wide text-theme-ink">墨简研习 · DocuLearn</span>
+          <span class="ml-2 text-xs font-serif text-theme-muted">· 智能学案与溯源研习</span>
         </div>
       </div>
 
       <div class="flex items-center gap-2">
-        <div class="p-0.5 rounded-full border flex items-center gap-0.5"
-          :class="isDark ? 'bg-[#18130E] border-[#3E2D1E]' : 'bg-[#EFE7DC] border-[#DFD3C3]'">
+        <div class="p-0.5 rounded-full border border-theme-border bg-theme-surface flex items-center gap-0.5 shadow-xs">
           <button
             @click="isDark && emit('toggleTheme')"
             class="px-2.5 py-1 rounded-full flex items-center gap-1 text-xs font-serif font-bold cursor-pointer transition"
-            :class="!isDark ? 'bg-[#8B3A2B] text-[#FAF0E0] shadow-xs' : 'text-[#A89073] hover:text-[#DFB36C]'"
+            :class="!isDark ? 'bg-theme-accent text-white shadow-xs' : 'text-theme-muted hover:text-theme-ink'"
           >
             <Sun class="w-3 h-3" /><span>白昼</span>
           </button>
           <button
             @click="!isDark && emit('toggleTheme')"
             class="px-2.5 py-1 rounded-full flex items-center gap-1 text-xs font-serif font-bold cursor-pointer transition"
-            :class="isDark ? 'bg-linear-to-r from-[#DFB36C] via-[#C9942D] to-[#DFB36C] text-[#140E07] shadow-xs' : 'text-[#6E5F52] hover:text-[#2C241E]'"
+            :class="isDark ? 'bg-theme-accent text-white shadow-xs' : 'text-theme-muted hover:text-theme-ink'"
           >
             <Moon class="w-3 h-3" /><span>暗夜</span>
           </button>
         </div>
 
         <button @click="handleToggleAudio"
-          class="p-1.5 rounded-lg border transition cursor-pointer"
-          :class="isDark
-            ? 'bg-[#18130E] border-[#3A2B1D] text-[#A89073] hover:text-[#DFB36C]'
-            : 'bg-[#FAF7F2] border-[#E8DFD5] text-[#6E5F52] hover:text-[#2C241E] hover:border-[#D5C7B8]'"
+          class="p-1.5 rounded-lg border border-theme-border bg-theme-surface text-theme-muted hover:text-theme-ink hover:border-theme-accent transition cursor-pointer shadow-xs"
           :title="isMuted ? '开启音效' : '静音'">
           <VolumeX v-if="isMuted" class="w-3.5 h-3.5 opacity-60" />
-          <Volume2 v-else class="w-3.5 h-3.5" />
+          <Volume2 v-else class="w-3.5 h-3.5 text-theme-accent" />
         </button>
 
         <button v-if="!is401Expired" @click="closeLogin"
-          class="p-1.5 rounded-lg border transition cursor-pointer"
-          :class="isDark
-            ? 'bg-[#18130E] border-[#3A2B1D] text-[#A89073] hover:text-[#F3EFEA]'
-            : 'bg-[#FAF7F2] border-[#E8DFD5] text-[#6E5F52] hover:text-[#2C241E] hover:border-[#D5C7B8]'"
-          title="关闭返回现场">
-          <X class="w-3.5 h-3.5" />
+          class="p-2 rounded-xl border border-theme-border/90 bg-theme-surface/90 text-theme-ink hover:text-theme-accent hover:border-theme-accent transition cursor-pointer shadow-xs flex items-center justify-center"
+          title="关闭">
+          <X class="w-4 h-4" />
         </button>
       </div>
     </header>
@@ -284,48 +219,31 @@ const handleSubmit = async () => {
 
       <!--
         ══════════════════════════════════════════
-        真实对开牛皮纸卡片 (.sheet)
-        左页：开放平台（探案 + 创作）封面
-        右页：通用开放平台（登录 / 注册）通行证
-        两页内容在垂直方向严格对齐同一基线！
+        对开学术研习卡片 (.sheet)
+        左页：开放平台封面
+        右页：学员通行证（登录 / 注册）
+        两页内容在垂直方向严格对齐同一基线
         ══════════════════════════════════════════
       -->
       <div
-        class="relative w-full max-w-[960px] transition-all"
-        :style="cardContainerStyle"
+        class="relative w-full max-w-[960px] rounded-[3px] border border-theme-border/80 bg-theme-card/95 backdrop-blur-md shadow-2xl transition-all overflow-hidden"
       >
-        <!-- 真实对开牛皮纸底图 -->
-        <div class="absolute inset-0 pointer-events-none select-none z-0" :style="paperImageStyle" />
-
-        <!-- 顶部固定胶带：左上 & 右上 -->
-        <div
-          class="absolute -top-3 left-16 sm:left-24 w-18 h-7 -rotate-2 z-30 pointer-events-none rounded-xs"
-          :style="tapeStyle"
-        />
-        <div
-          class="absolute -top-3 right-16 sm:right-28 w-16 h-7 rotate-3 z-30 pointer-events-none rounded-xs"
-          :style="tapeStyle"
-        />
-
         <!-- 对开版心内容区 -->
         <div class="relative z-10 w-full flex flex-col lg:flex-row px-8 sm:px-14 py-8 sm:py-12">
 
           <!-- ══════════════════════════════════════════════
-               左页：开放平台封面（探案 + 创作）
+               左页：开放平台封面（讲义研读 + 知识解析）
                ══════════════════════════════════════════════ -->
           <div class="lg:w-[46%] flex flex-col justify-between pr-4 lg:pr-8 pb-8 lg:pb-0">
 
             <div>
               <!-- 【顶栏基线行】：与右页 Tab 严格对齐 -->
               <div class="h-7 flex items-center justify-between mb-4">
-                <div
-                  class="inline-flex items-center px-2 py-0.5 border-2 text-xs font-serif font-bold select-none -rotate-1"
-                  :style="rubberStampStyle"
-                >
-                  探案与创作工坊
+                <div class="text-xs font-serif text-theme-muted tracking-wider">
+                  墨简研习 · 身份核验
                 </div>
                 <div class="text-xs font-serif tracking-widest opacity-80" :style="{ color: inkFaint }">
-                  开放探案平台
+                  DOCULEARN
                 </div>
               </div>
 
@@ -335,34 +253,34 @@ const handleSubmit = async () => {
                   class="text-2xl sm:text-3xl font-serif font-black leading-tight tracking-wide"
                   :style="{ color: inkText }"
                 >
-                  智能探案平台
+                  智能学案平台
                 </h1>
                 <p class="mt-1 text-xs sm:text-sm font-sans" :style="{ color: inkMuted }">
-                  基于确定性逻辑图谱的推理实证与案件创作枢纽。
+                  基于讲义文献智能解析、考点出处溯源与长效掌握度追踪。
                 </p>
               </div>
 
-              <!-- 【中部核心介绍】：致探案家与创作者（充实饱满，贴合开放平台） -->
+              <!-- 【中部核心介绍】：致研学者与学习者（充实饱满，贴合开放平台） -->
               <div class="space-y-4 my-5 pt-1">
-                <!-- 探案支柱 -->
-                <div class="p-3 rounded border transition-colors" :style="{ borderColor: inkLine, background: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(80,50,25,0.04)' }">
+                <!-- 研读支柱 -->
+                <div class="p-3 rounded border transition-colors border-theme-border bg-theme-surface/30">
                   <div class="flex items-center gap-2 mb-1">
-                    <Compass class="w-4 h-4 shrink-0" :style="{ color: isDark ? '#DFB36C' : '#7E2F22' }" />
-                    <span class="text-xs font-serif font-bold" :style="{ color: inkText }">沉浸探案推演</span>
+                    <BookOpen class="w-4 h-4 shrink-0 text-theme-accent" />
+                    <span class="text-xs font-serif font-bold" :style="{ color: inkText }">对开精读研习</span>
                   </div>
                   <p class="text-xs font-sans leading-relaxed" :style="{ color: inkMuted }">
-                    深入密室与嫌疑人问询博弈，采集微观物证化验，链式推演破除不在场伪证。
+                    讲义文献左页精读，考点题目右页即时研答，支持高亮溯源与考点定位。
                   </p>
                 </div>
 
-                <!-- 创作支柱 -->
-                <div class="p-3 rounded border transition-colors" :style="{ borderColor: inkLine, background: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(80,50,25,0.04)' }">
+                <!-- 解析工坊支柱 -->
+                <div class="p-3 rounded border transition-colors border-theme-border bg-theme-surface/30">
                   <div class="flex items-center gap-2 mb-1">
-                    <PenTool class="w-4 h-4 shrink-0" :style="{ color: isDark ? '#DFB36C' : '#7E2F22' }" />
-                    <span class="text-xs font-serif font-bold" :style="{ color: inkText }">案卷创作工坊</span>
+                    <FileCheck2 class="w-4 h-4 shrink-0 text-theme-accent" />
+                    <span class="text-xs font-serif font-bold" :style="{ color: inkText }">资料解析工坊</span>
                   </div>
                   <p class="text-xs font-sans leading-relaxed" :style="{ color: inkMuted }">
-                    人人皆可设计本格推理案卷。内置状态机图谱与矛盾校验，保障物证链 100% 确定性。
+                    一键导入各类讲义与学术文献，智能提取结构化知识点树，严格校验出题依据。
                   </p>
                 </div>
               </div>
@@ -372,22 +290,17 @@ const handleSubmit = async () => {
                 class="text-xs font-serif italic leading-relaxed pt-1 opacity-85"
                 :style="{ color: inkMuted }"
               >
-                「无论是破译谜局的侦探，还是构筑迷局的创作者，皆在此启程。」
+                「学问之功，贵在溯源；研墨立案，笃行致远。」
               </div>
             </div>
 
             <!-- 【底栏基线行】：与右页“体验账号”水平对齐 -->
             <div class="pt-5 mt-4 flex items-center justify-between" :style="dashedBorderStyle">
               <div class="text-xs font-serif" :style="{ color: inkMuted }">
-                探索 · 创作 · 验证 · 归档
+                精读 · 溯源 · 答题 · 掌握
               </div>
-              <!-- 火漆印章 -->
-              <div
-                class="w-12 h-12 rounded-full flex items-center justify-center rotate-12 select-none shrink-0"
-                :style="waxSealStyle"
-                title="侦探特许签印"
-              >
-                <span class="font-serif font-black text-lg">{{ is401Expired ? '封' : '探' }}</span>
+              <div class="text-[11px] font-mono text-theme-muted tracking-wider">
+                讲义研习与出处溯源平台
               </div>
             </div>
 
@@ -409,29 +322,27 @@ const handleSubmit = async () => {
                     type="button"
                     @click="switchMode('login')"
                     class="cursor-pointer pb-0.5 transition font-bold"
-                    :class="authMode === 'login' ? 'border-b-2' : 'opacity-60 hover:opacity-100'"
+                    :class="authMode === 'login' ? 'border-b-2 border-theme-accent' : 'opacity-60 hover:opacity-100'"
                     :style="{
                       color: authMode === 'login' ? inkText : inkMuted,
-                      borderColor: isDark ? '#DFB36C' : '#7E2F22',
                     }"
                   >
-                    侦探登录
+                    学员登录
                   </button>
                   <button
                     type="button"
                     @click="switchMode('register')"
                     class="cursor-pointer pb-0.5 transition font-bold"
-                    :class="authMode === 'register' ? 'border-b-2' : 'opacity-60 hover:opacity-100'"
+                    :class="authMode === 'register' ? 'border-b-2 border-theme-accent' : 'opacity-60 hover:opacity-100'"
                     :style="{
                       color: authMode === 'register' ? inkText : inkMuted,
-                      borderColor: isDark ? '#DFB36C' : '#7E2F22',
                     }"
                   >
-                    注册新侦探
+                    注册新学籍
                   </button>
                 </div>
-                <div class="text-xs font-mono tracking-wider opacity-75" :style="{ color: inkFaint }">
-                  {{ authMode === 'login' ? 'ACCESS CLEARANCE' : 'NEW DOSSIER' }}
+                <div class="text-xs font-serif text-theme-muted tracking-wider">
+                  {{ authMode === 'login' ? '通行核验' : '学籍登记' }}
                 </div>
               </div>
 
@@ -441,44 +352,39 @@ const handleSubmit = async () => {
                   class="text-2xl sm:text-3xl font-serif font-black leading-tight tracking-wide"
                   :style="{ color: inkText }"
                 >
-                  {{ is401Expired ? '重新签发通行凭证' : authMode === 'login' ? '侦探档案通行验证' : '注册新侦探身份' }}
+                  {{ is401Expired ? '重新核验学籍凭证' : authMode === 'login' ? '学员身份登录核验' : '登记新学员身份' }}
                 </h2>
                 <p class="mt-1 text-xs sm:text-sm font-sans" :style="{ color: inkMuted }">
                   {{ authMode === 'login'
-                    ? '核验警号与口令，进入探案大厅与创作工坊。'
-                    : '创建你的专属代号，自由开启探案与案卷创作之旅。' }}
+                    ? '核验学号与研习密码，进入讲义库与解析工坊。'
+                    : '登记你的专属学号，开启讲义精读与溯源研习之旅。' }}
                 </p>
               </div>
 
               <!-- 401 会话失效提示 -->
               <div
                 v-if="is401Expired"
-                class="mb-3 p-2 rounded border text-xs flex items-center gap-2"
-                :style="{
-                  background: isDark ? 'rgba(240,160,142,0.15)' : 'rgba(168,40,22,0.12)',
-                  borderColor: isDark ? 'rgba(240,160,142,0.45)' : 'rgba(168,40,22,0.4)',
-                  color: isDark ? '#F0A08E' : '#8A2416',
-                }"
+                class="mb-3 p-2.5 rounded-lg border border-theme-warning/40 bg-theme-warning/10 text-theme-warning text-xs flex items-center gap-2"
               >
                 <ShieldAlert class="w-4 h-4 shrink-0" />
-                <span class="truncate">{{ expiredReason || '会话凭证已过期（401），请重新验证登录。' }}</span>
+                <span class="truncate">{{ expiredReason || '研学身份认证凭证已过期（401），请重新验证登录。' }}</span>
               </div>
 
               <!-- 表单输入区：填写线形式 -->
               <form @submit.prevent="handleSubmit" class="space-y-3.5">
-                <!-- 警号 / 通行代号 -->
+                <!-- 学号 / 研习账号 -->
                 <div>
                   <label class="block text-xs font-serif font-bold mb-1" :style="{ color: inkText }">
-                    {{ authMode === 'login' ? '侦探警号 / 通行代号' : '设置警号 / 通行代号' }}
+                    {{ authMode === 'login' ? '学号 / 研习账号' : '设置学号 / 研习账号' }}
                   </label>
                   <div class="relative pb-1 border-b" :style="{ borderColor: inkLine }">
                     <input
                       v-model="badgeInput"
                       type="text"
                       autocomplete="username"
-                      :placeholder="authMode === 'login' ? '请输入用户名 / 账号' : '设置用户名 / 账号'"
+                      :placeholder="authMode === 'login' ? '请输入学号或研习账号' : '设置学号或研习账号'"
                       class="w-full bg-transparent outline-none font-mono text-sm tracking-wider"
-                      :style="{ color: inkText, caretColor: isDark ? '#DFB36C' : '#7E2F22' }"
+                      :style="{ color: inkText }"
                     />
                   </div>
                 </div>
@@ -486,32 +392,32 @@ const handleSubmit = async () => {
                 <!-- 昵称/姓名（仅注册时显示） -->
                 <div v-if="authMode === 'register'">
                   <label class="block text-xs font-serif font-bold mb-1" :style="{ color: inkText }">
-                    侦探名号 / 创作者头衔 (可选)
+                    研习姓名 / 称谓 (可选)
                   </label>
                   <div class="relative pb-1 border-b" :style="{ borderColor: inkLine }">
                     <input
                       v-model="nicknameInput"
                       type="text"
-                      placeholder="例如 夏洛克 · 咨询侦探"
+                      placeholder="例如 研习生 · 墨白"
                       class="w-full bg-transparent outline-none font-sans text-sm"
-                      :style="{ color: inkText, caretColor: isDark ? '#DFB36C' : '#7E2F22' }"
+                      :style="{ color: inkText }"
                     />
                   </div>
                 </div>
 
-                <!-- 通行口令 -->
+                <!-- 研习密码 -->
                 <div>
                   <label class="block text-xs font-serif font-bold mb-1" :style="{ color: inkText }">
-                    {{ authMode === 'login' ? '通行口令' : '设置通行口令 (至少 4 位)' }}
+                    {{ authMode === 'login' ? '研习密码' : '设置研习密码 (至少 4 位)' }}
                   </label>
                   <div class="relative pb-1 border-b" :style="{ borderColor: inkLine }">
                     <input
                       v-model="passcodeInput"
                       :type="showPassword ? 'text' : 'password'"
                       autocomplete="current-password"
-                      placeholder="请输入登录密码"
+                      placeholder="请输入研习密码"
                       class="w-full bg-transparent outline-none font-mono text-sm tracking-wider pr-8"
-                      :style="{ color: inkText, caretColor: isDark ? '#DFB36C' : '#7E2F22' }"
+                      :style="{ color: inkText }"
                     />
                     <button
                       type="button"
@@ -531,8 +437,7 @@ const handleSubmit = async () => {
                     <input
                       v-model="rememberMe"
                       type="checkbox"
-                      class="rounded cursor-pointer"
-                      :style="{ accentColor: isDark ? '#DFB36C' : '#7E2F22' }"
+                      class="rounded cursor-pointer accent-theme-accent"
                     />
                     <span :style="{ color: inkMuted }">30 天内保持登录</span>
                   </label>
@@ -540,10 +445,9 @@ const handleSubmit = async () => {
                   <button
                     type="button"
                     @click="switchMode(authMode === 'login' ? 'register' : 'login')"
-                    class="cursor-pointer hover:underline font-bold"
-                    :style="{ color: isDark ? '#DFB36C' : '#7E2F22' }"
+                    class="cursor-pointer hover:underline font-bold text-theme-accent"
                   >
-                    {{ authMode === 'login' ? '没有通行证？注册新侦探' : '已有代号？直接登录' }}
+                    {{ authMode === 'login' ? '初次研学？登记新学籍' : '已有学籍？直接登录' }}
                   </button>
                 </div>
 
@@ -551,16 +455,14 @@ const handleSubmit = async () => {
                 <div class="h-5 flex items-center">
                   <div
                     v-if="errorMessage"
-                    class="text-xs flex items-center gap-1.5 animate-shake"
-                    :style="{ color: isDark ? '#F0A08E' : '#8F2414' }"
+                    class="text-xs flex items-center gap-1.5 animate-shake text-theme-warning"
                   >
                     <AlertCircle class="w-3.5 h-3.5 shrink-0" />
                     <span>{{ errorMessage }}</span>
                   </div>
                   <div
                     v-else-if="successMessage"
-                    class="text-xs flex items-center gap-1.5"
-                    :style="{ color: isDark ? '#A6D0A8' : '#2F5A3A' }"
+                    class="text-xs flex items-center gap-1.5 text-theme-success"
                   >
                     <CheckCircle2 class="w-3.5 h-3.5 shrink-0" />
                     <span>{{ successMessage }}</span>
@@ -572,13 +474,14 @@ const handleSubmit = async () => {
                   type="submit"
                   :disabled="isLoading"
                   class="dossier-submit-btn group"
+                  :class="isDark ? 'dossier-btn-brass' : 'dossier-btn-cinnabar'"
                 >
                   <span v-if="isLoading" class="flex items-center gap-2">
                     <span class="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
-                    <span>{{ authMode === 'login' ? '核验中...' : '注册中...' }}</span>
+                    <span>{{ authMode === 'login' ? '核验中...' : '登记中...' }}</span>
                   </span>
                   <span v-else class="flex items-center gap-2">
-                    <span>{{ authMode === 'login' ? '核验并进入平台' : '注册并激活通行证' }}</span>
+                    <span>{{ authMode === 'login' ? '核验并登录学案' : '注册并激活学籍' }}</span>
                     <ArrowRight class="w-4 h-4 transition-transform duration-150 group-hover:translate-x-1" />
                   </span>
                 </button>
@@ -588,10 +491,19 @@ const handleSubmit = async () => {
             <!-- 【底栏提示】：与左页同一水平基线对齐 -->
             <div class="pt-5 mt-4" :style="dashedBorderStyle">
               <div
-                class="flex items-center gap-3 text-xs font-serif flex-wrap h-12"
+                class="flex items-center justify-between text-xs font-serif flex-wrap gap-2 min-h-12"
                 :style="{ color: inkMuted }"
               >
-                <span>请使用系统管理员或已登记侦探账号登录。</span>
+                <span>演示体验：可直接使用预设学者账号快速进入</span>
+                <button
+                  type="button"
+                  @click="fillDemoAccount"
+                  class="inline-flex items-center gap-1.5 px-3 py-1 rounded border border-theme-accent/50 bg-theme-accent/10 text-theme-accent transition-all cursor-pointer font-bold shadow-2xs hover:bg-theme-accent/20 active:scale-98"
+                  title="点击一键填入演示学员账号信息"
+                >
+                  <Sparkles class="w-3.5 h-3.5" />
+                  <span>演示学员：一键填入</span>
+                </button>
               </div>
             </div>
 
@@ -626,13 +538,22 @@ input::placeholder {
 /* ── 案卷封印/古董铭牌主提交按钮 (Tactile Dossier Stamped Seal Button) ── */
 .dossier-submit-btn {
   @apply relative w-full h-12 flex items-center justify-center gap-2 font-serif font-bold text-sm tracking-[0.2em] cursor-pointer select-none transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed;
-  background-image: url('../../assets/images/btn_cinnabar_seal_wide.png');
   background-size: 100% 100%;
   background-position: center;
   background-repeat: no-repeat;
-  color: #FFF5EA;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
   filter: drop-shadow(0 4px 6px rgba(45, 16, 10, 0.35));
+}
+
+.dossier-btn-cinnabar {
+  background-image: url('../../assets/images/btn_cinnabar_seal_wide.png') !important;
+  color: #FFF5EA !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+}
+
+.dossier-btn-brass {
+  background-image: url('../../assets/images/btn_brass_seal_wide.png') !important;
+  color: #1A1208 !important;
+  text-shadow: 0 1px 1px rgba(255, 240, 200, 0.55);
 }
 
 .dossier-submit-btn:hover:not(:disabled) {
@@ -643,18 +564,5 @@ input::placeholder {
 .dossier-submit-btn:active:not(:disabled) {
   transform: translateY(2px);
   filter: drop-shadow(0 1px 2px rgba(45, 16, 10, 0.4)) brightness(0.96);
-}
-
-:global([data-theme="dark"]) .dossier-submit-btn,
-:global(.dark) .dossier-submit-btn {
-  background-image: url('../../assets/images/btn_brass_seal_wide.png');
-  color: #1A1208;
-  text-shadow: 0 1px 1px rgba(255, 240, 200, 0.55);
-  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.8));
-}
-
-:global([data-theme="dark"]) .dossier-submit-btn:hover:not(:disabled),
-:global(.dark) .dossier-submit-btn:hover:not(:disabled) {
-  filter: drop-shadow(0 6px 16px rgba(201, 148, 45, 0.35)) brightness(1.12);
 }
 </style>

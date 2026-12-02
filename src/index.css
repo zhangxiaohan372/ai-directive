@@ -12,6 +12,22 @@
   --color-coral-800: #881337;
   --color-coral-900: #4c0519;
 
+  /* Color Semantics from Design Review */
+  --color-brand: var(--brand);
+  --color-brand-soft: var(--brand-soft);
+  --color-ok: var(--ok);
+  --color-ok-bg: var(--ok-bg);
+  --color-ok-line: var(--ok-line);
+  --color-warn: var(--warn);
+  --color-warn-bg: var(--warn-bg);
+  --color-bad: var(--bad);
+  --color-bad-bg: var(--bad-bg);
+  --color-focus: var(--focus);
+
+  --color-text-1: var(--text-1);
+  --color-text-2: var(--text-2);
+  --color-text-3: var(--text-3);
+
   /* Detective Design System Semantic Tokens */
   --color-theme-desk: var(--bg-desk);
   --color-theme-card: var(--bg-card);
@@ -24,25 +40,67 @@
   --color-theme-border-strong: var(--border-strong);
   --color-theme-accent: var(--color-accent);
   --color-theme-accent-hover: var(--color-accent-hover);
+  --color-theme-success: var(--color-success);
+  --color-theme-warning: var(--color-warning);
+  --color-theme-highlight: var(--color-highlight);
+  --color-theme-highlight-border: var(--color-highlight-border);
+}
+
+html {
+  scrollbar-gutter: stable;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  width: 100%;
+  margin: 0;
+  padding: 0;
 }
 
 :root {
+  /* 品牌 */
+  --brand: #8f2314;
+  --brand-soft: #f3e3df;
+
+  /* 状态 */
+  --ok: #2f7d5b;        --ok-bg: #e6f2ec;   --ok-line: #a9d3bf;
+  --warn: #b7791f;      --warn-bg: #fbf0d9;
+  --bad: #c0392b;       --bad-bg: #fbe9e6;
+  --focus: #2b5c8a;     /* 选中、聚焦,避免和品牌红混用 */
+
+  /* 文字最低对比度 */
+  --text-1: #2a1f1a;
+  --text-2: #5c4a40;    /* 次要信息,不再用更浅的灰 */
+  --text-3: #7a6a5e;    /* 仅限图注,字号 ≥12px */
+
+  /* 统一阴影两档 */
+  --shadow-1: 0 1px 3px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-2: 0 12px 28px -6px rgba(40, 20, 10, 0.12), 0 3px 8px rgba(40, 20, 10, 0.06);
+
   /* Light Manuscript (白昼手稿) */
-  --bg-desk: #F5EFE6;
-  --bg-card: #FAF7F2;
-  --bg-card-subtle: #F0EAE1;
-  --bg-surface: #FFFFFF;
-  --bg-overlay: rgba(245, 239, 230, 0.88);
-  --text-primary: #2C241E;
-  --text-secondary: #6E5F52;
-  --text-muted: #8C7E72;
-  --border-subtle: #E8DFD5;
-  --border-strong: #D5C7B8;
-  --color-accent: #8B3A2B;
-  --color-accent-hover: #783023;
-  --color-accent-bg: rgba(139, 58, 43, 0.1);
-  --ring-accent: rgba(139, 58, 43, 0.35);
-  --shadow-dossier: 0 20px 50px -10px rgba(0, 0, 0, 0.08);
+  --bg-desk: #F3EBDD;
+  --bg-card: #FAF6EE;
+  --bg-card-subtle: #F2E9DB;
+  --bg-surface: #FCFAF5;
+  --bg-overlay: rgba(243, 235, 221, 0.92);
+  --text-primary: var(--text-1);
+  --text-secondary: var(--text-2);
+  --text-muted: var(--text-3);
+  --border-subtle: rgba(139, 58, 43, 0.18);
+  --border-strong: rgba(139, 58, 43, 0.35);
+  --color-accent: var(--brand);
+  --color-accent-hover: #731B0D;
+  --color-accent-bg: var(--brand-soft);
+  --ring-accent: rgba(143, 35, 20, 0.35);
+  --shadow-dossier: var(--shadow-2);
+
+  /* Academic Scholar Semantic Colors */
+  --color-success: var(--ok);
+  --color-warning: var(--warn);
+  --color-highlight: rgba(235, 195, 75, 0.28);
+  --color-highlight-border: #C89B3C;
 
   /* Corkboard & Paper Tokens */
   --bg-cork: #C8A27A;
@@ -53,22 +111,45 @@
 
 .dark,
 [data-theme="dark"] {
-  /* Dark Study (暗夜书房) */
-  --bg-desk: #0C0A09;
-  --bg-card: #130F0D;
-  --bg-card-subtle: #1C1714;
-  --bg-surface: #181411;
-  --bg-overlay: rgba(12, 10, 9, 0.88);
-  --text-primary: #F3EFEA;
-  --text-secondary: #C8BEB5;
-  --text-muted: #A89073;
-  --border-subtle: #3B3027;
-  --border-strong: #4F3E32;
-  --color-accent: #C9942D;
-  --color-accent-hover: #DFB36C;
-  --color-accent-bg: rgba(201, 148, 45, 0.12);
-  --ring-accent: rgba(201, 148, 45, 0.45);
-  --shadow-dossier: 0 25px 60px -15px rgba(0, 0, 0, 0.95), 0 12px 28px -6px rgba(0, 0, 0, 0.8);
+  /* 品牌 */
+  --brand: #e0654f;     --brand-soft: #3a211c;
+  /* 状态 */
+  --ok: #6fcf9f;        --ok-bg: #1d3329;   --ok-line: #2f5a45;
+  --warn: #e6b455;      --warn-bg: #3a2e17;
+  --bad: #ef8272;       --bad-bg: #3a1f1b;
+  --focus: #7fb0e0;
+
+  /* 文字最低对比度 */
+  --text-1: #f5efe6;
+  --text-2: #cdbfa8;
+  --text-3: #9e8c78;
+
+  /* 统一阴影两档 */
+  --shadow-1: 0 1px 3px rgba(0, 0, 0, 0.4);
+  --shadow-2: 0 16px 36px -8px rgba(0, 0, 0, 0.8), 0 4px 10px rgba(0, 0, 0, 0.6);
+
+  /* Dark Study (暗夜书斋 - 典雅深胡桃木与温润暗金) */
+  --bg-desk: #16110D;
+  --bg-card: #201812;
+  --bg-card-subtle: #1A130E;
+  --bg-surface: #271F18;
+  --bg-overlay: rgba(22, 17, 13, 0.94);
+  --text-primary: var(--text-1);
+  --text-secondary: var(--text-2);
+  --text-muted: var(--text-3);
+  --border-subtle: rgba(212, 162, 68, 0.20);
+  --border-strong: rgba(212, 162, 68, 0.45);
+  --color-accent: var(--brand);
+  --color-accent-hover: #F07E69;
+  --color-accent-bg: var(--brand-soft);
+  --ring-accent: rgba(224, 101, 79, 0.45);
+  --shadow-dossier: var(--shadow-2);
+
+  /* Academic Scholar Semantic Colors */
+  --color-success: var(--ok);
+  --color-warning: var(--warn);
+  --color-highlight: rgba(212, 162, 68, 0.24);
+  --color-highlight-border: #E8BE6B;
 
   /* Corkboard & Paper Tokens */
   --bg-cork: #231812;
@@ -124,7 +205,7 @@
   padding: 1px 6px;
   border: 1.5px solid var(--color-accent);
   color: var(--color-accent);
-  border-radius: 3px;
+  border-radius: 0;
   font-family: serif;
   font-size: 11px;
   font-weight: 600;
@@ -207,4 +288,324 @@
 .dark .btn-tactile-secondary,
 [data-theme="dark"] .btn-tactile-secondary {
   filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.65)) contrast(0.95) brightness(0.92);
+}
+
+/* ── 全局通用侦探案卷材质按钮规范 (Global Dossier Tactile Buttons) ── */
+
+/* 1. 主行动按钮：朱红火漆封泥（白昼） / 古董黄铜雕花金牌（暗夜） */
+.dossier-seal-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  height: 40px;
+  padding: 0 1.25rem;
+  background-image: url('./assets/images/btn_cinnabar_seal.png');
+  background-size: 100% 100%;
+  background-position: center;
+  background-repeat: no-repeat;
+  color: #FFF5EA;
+  font-family: serif;
+  font-weight: 700;
+  font-size: 0.8125rem;
+  letter-spacing: 0.14em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+  filter: drop-shadow(0 3px 6px rgba(45, 16, 10, 0.35));
+  transition: all 0.15s ease;
+  cursor: pointer;
+  user-select: none;
+}
+
+.dossier-seal-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: drop-shadow(0 5px 12px rgba(45, 16, 10, 0.45)) brightness(1.08);
+}
+
+.dossier-seal-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  filter: drop-shadow(0 1px 2px rgba(45, 16, 10, 0.4)) brightness(0.96);
+}
+
+.dossier-seal-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  filter: grayscale(0.5);
+}
+
+.dark .dossier-seal-btn,
+[data-theme="dark"] .dossier-seal-btn {
+  background-image: url('./assets/images/btn_brass_seal.png');
+  color: #1A1208;
+  text-shadow: 0 1px 1px rgba(255, 240, 200, 0.55);
+  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.75));
+}
+
+.dark .dossier-seal-btn:hover:not(:disabled),
+[data-theme="dark"] .dossier-seal-btn:hover:not(:disabled) {
+  filter: drop-shadow(0 5px 14px rgba(201, 148, 45, 0.35)) brightness(1.12);
+}
+
+/* 2. 小尺寸主行动按钮 (Compact Seal Button for cards & toolbars) */
+.dossier-seal-btn-sm {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  height: 32px;
+  padding: 0 0.875rem;
+  background-image: url('./assets/images/btn_cinnabar_seal.png');
+  background-size: 100% 100%;
+  background-position: center;
+  background-repeat: no-repeat;
+  color: #FFF5EA;
+  font-family: serif;
+  font-weight: 700;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+  filter: drop-shadow(0 2px 4px rgba(45, 16, 10, 0.3));
+  transition: all 0.15s ease;
+  cursor: pointer;
+  user-select: none;
+}
+
+.dossier-seal-btn-sm:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: drop-shadow(0 4px 8px rgba(45, 16, 10, 0.4)) brightness(1.08);
+}
+
+.dossier-seal-btn-sm:active:not(:disabled) {
+  transform: translateY(1.5px);
+  filter: drop-shadow(0 1px 2px rgba(45, 16, 10, 0.35)) brightness(0.96);
+}
+
+.dossier-seal-btn-sm:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  filter: grayscale(0.5);
+}
+
+.dark .dossier-seal-btn-sm,
+[data-theme="dark"] .dossier-seal-btn-sm {
+  background-image: url('./assets/images/btn_brass_seal.png');
+  color: #1A1208;
+  text-shadow: 0 1px 1px rgba(255, 240, 200, 0.55);
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.7));
+}
+
+.dark .dossier-seal-btn-sm:hover:not(:disabled),
+[data-theme="dark"] .dossier-seal-btn-sm:hover:not(:disabled) {
+  filter: drop-shadow(0 4px 10px rgba(201, 148, 45, 0.35)) brightness(1.12);
+}
+
+/* 3. 次级纸签票据按钮 (Kraft Paper Label Button) */
+.dossier-paper-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  height: 40px;
+  padding: 0 1.125rem;
+  background-image: url('./assets/images/btn_paper_label.png');
+  background-size: 100% 100%;
+  background-position: center;
+  background-repeat: no-repeat;
+  color: #38281B;
+  font-family: serif;
+  font-weight: 600;
+  font-size: 0.8125rem;
+  letter-spacing: 0.05em;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.6);
+  filter: drop-shadow(0 2px 5px rgba(45, 30, 15, 0.16));
+  transition: all 0.15s ease;
+  cursor: pointer;
+  user-select: none;
+}
+
+.dossier-paper-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: drop-shadow(0 4px 8px rgba(45, 30, 15, 0.22)) brightness(1.04);
+}
+
+.dossier-paper-btn:active:not(:disabled) {
+  transform: translateY(1.5px);
+  filter: drop-shadow(0 1px 2px rgba(45, 30, 15, 0.2)) brightness(0.96);
+}
+
+.dark .dossier-paper-btn,
+[data-theme="dark"] .dossier-paper-btn {
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.65)) contrast(0.95) brightness(0.92);
+}
+
+/* ── 4. 全局拟物化牛皮纸案卷卡片体系 (Physical Tactile Dossier Cards) ── */
+
+/* 4.1 核心案卷纸板卡片：纯直角典籍手稿风 */
+.dossier-card-sheet {
+  position: relative;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 0;
+  box-shadow: 
+    0 1px 3px rgba(35, 20, 10, 0.08),
+    0 6px 18px -4px rgba(35, 20, 10, 0.12),
+    0 16px 32px -8px rgba(35, 20, 10, 0.18);
+  transition: all 0.2s ease;
+  overflow: hidden;
+}
+
+/* 案卷卡片顶部装订/索引双线压痕 */
+.dossier-card-sheet::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, 
+    var(--border-subtle) 0%, 
+    var(--color-accent) 25%, 
+    var(--color-accent) 75%, 
+    var(--border-subtle) 100%
+  );
+  opacity: 0.75;
+}
+
+/* 案卷卡片内侧微细虚线缝痕 (Dossier Stitched Inner Line) */
+.dossier-card-sheet::after {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border: 1px dashed var(--border-subtle);
+  border-radius: 0;
+  pointer-events: none;
+  opacity: 0.45;
+}
+
+/* 4.2 侧边栏牛皮纸活页卡 (Binder Folio Leaf) */
+.dossier-folio-card {
+  position: relative;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 0;
+  box-shadow: 0 2px 8px -2px rgba(35, 20, 10, 0.12);
+  padding: 1.25rem;
+  transition: all 0.2s ease;
+}
+
+/* 4.3 档案便签纸片 (Pinned Memo Slip) */
+.dossier-memo-slip {
+  position: relative;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 0;
+  box-shadow: 
+    0 1px 2px rgba(35, 20, 10, 0.1),
+    0 4px 10px -2px rgba(35, 20, 10, 0.14);
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease;
+}
+
+.dossier-memo-slip:hover {
+  transform: rotate(0deg) scale(1.02);
+  box-shadow: 
+    0 2px 6px rgba(35, 20, 10, 0.12),
+    0 10px 24px -4px rgba(35, 20, 10, 0.22);
+}
+
+/* 4.4 侦探线索与嫌疑人档案卡 (Police Evidence & Suspect Dossier Card) */
+.dossier-suspect-dossier {
+  position: relative;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 0;
+  box-shadow: 0 2px 6px -1px rgba(35, 20, 10, 0.1);
+  padding: 1rem 1.25rem;
+  transition: all 0.2s ease;
+}
+
+.dossier-suspect-dossier:hover {
+  border-color: var(--color-accent);
+  box-shadow: 0 6px 18px -3px rgba(35, 20, 10, 0.16);
+}
+
+.dossier-suspect-dossier.is-culprit {
+  border-color: var(--color-accent);
+  background-color: var(--bg-card-subtle);
+}
+
+/* 4.5 学术出处荧光笔与墨水浸润动画 (Academic Highlighter & Ink Infusion) */
+@keyframes ink-highlight-pulse {
+  0% {
+    background-color: transparent;
+    box-shadow: 0 0 0 0 rgba(223, 179, 108, 0);
+  }
+  30% {
+    background-color: var(--color-highlight);
+    box-shadow: 0 0 12px 2px var(--color-highlight);
+  }
+  100% {
+    background-color: var(--color-highlight);
+    box-shadow: 0 0 4px 0 var(--color-highlight);
+  }
+}
+
+.ink-highlight-active {
+  animation: ink-highlight-pulse 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  border-color: var(--color-theme-highlight-border) !important;
+}
+
+/* 4.6 全站手稿与深木质感自定义滚动条 (Global Academic Kraft & Manuscript Scrollbar) */
+*,
+.scrollbar-kraft {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-subtle) transparent;
+}
+
+::-webkit-scrollbar,
+.scrollbar-kraft::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track,
+.scrollbar-kraft::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb,
+.scrollbar-kraft::-webkit-scrollbar-thumb {
+  background-color: var(--border-subtle);
+  border-radius: 9999px;
+  border: 1px solid transparent;
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover,
+.scrollbar-kraft::-webkit-scrollbar-thumb:hover {
+  background-color: var(--color-accent);
+}
+
+/* 4.7 独立卡片级解析推导 (Analysis Card from Design Review) */
+.analysis {
+  font-size: 14px;
+  line-height: 1.8;
+  color: var(--text-1);
+  background: var(--bg-surface);
+  border-left: 3px solid var(--ok);
+  padding: 14px 16px;
+  border-radius: 0;
+}
+
+.analysis b {
+  color: var(--ok);
+  font-weight: 700;
+}
+
+/* 4.8 全局统一容器栅格宽度 (Max-width 1280px + Padding 32px) */
+.site-container {
+  max-width: 1280px;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: 32px;
+  padding-right: 32px;
+  width: 100%;
 }

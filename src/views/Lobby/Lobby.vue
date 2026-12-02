@@ -23,10 +23,10 @@ const emit = defineEmits<{
 }>();
 
 const activeTab = ref<'current' | 'create' | 'join'>('current');
-const hostNameInput = ref('首席侦探');
+const hostNameInput = ref('领读讲师 · 墨言');
 const includeBotsCheck = ref(true);
 const joinCodeInput = ref('');
-const joinNameInput = ref('特邀侦探');
+const joinNameInput = ref('共研学友 · 晨读生');
 const copied = ref(false);
 
 const handleCopyCode = (code: string) => {
@@ -73,7 +73,7 @@ const handleJoin = () => {
           :class="{ 'is-active': activeTab === 'current' }"
         >
           <Users class="w-4 h-4" />
-          <span>当前房间备战室</span>
+          <span>共研讲堂座席</span>
         </button>
         <button
           type="button"
@@ -82,7 +82,7 @@ const handleJoin = () => {
           :class="{ 'is-active': activeTab === 'create' }"
         >
           <Plus class="w-4 h-4" />
-          <span>创建新房间</span>
+          <span>开设研讨房间</span>
         </button>
         <button
           type="button"
@@ -91,7 +91,7 @@ const handleJoin = () => {
           :class="{ 'is-active': activeTab === 'join' }"
         >
           <LogIn class="w-4 h-4" />
-          <span>输入房间号加入</span>
+          <span>输入口令加入讲堂</span>
         </button>
       </header>
 
@@ -101,7 +101,7 @@ const handleJoin = () => {
         <div class="p-4 rounded-2xl bg-theme-card-subtle border border-theme-border flex items-center justify-between">
           <div>
             <span class="text-[11px] font-bold text-theme-accent uppercase tracking-wider block font-mono">
-              房间联机口令 (Room Code)
+              讲堂共研口令 (Room Code)
             </span>
             <span class="text-2xl font-black text-theme-ink tracking-wider font-mono">
               {{ roomCode }}
@@ -122,7 +122,7 @@ const handleJoin = () => {
         <div>
           <div class="flex items-center justify-between mb-3">
             <h4 class="text-xs font-extrabold text-theme-ink">
-              当前入座侦探 ({{ players.length }}/4 人)：
+              当前入座研学者 ({{ players.length }}/4 人)：
             </h4>
             <button
               v-if="players.length < 4"
@@ -131,7 +131,7 @@ const handleJoin = () => {
               class="text-xs font-semibold text-theme-accent hover:underline flex items-center space-x-1 cursor-pointer"
             >
               <Bot class="w-3.5 h-3.5" />
-              <span>快速补充 AI 探友</span>
+              <span>快速补充 AI 研读伴读</span>
             </button>
           </div>
 
@@ -149,14 +149,14 @@ const handleJoin = () => {
                   <div class="text-xs font-bold text-theme-ink flex items-center space-x-1">
                     <span>{{ p.name }}</span>
                     <span v-if="p.isHost" class="text-[9px] px-1.5 py-0.5 rounded-full bg-theme-accent text-white font-bold font-mono">
-                      房主
+                      主讲
                     </span>
                     <span v-if="p.isBot" class="text-[9px] px-1.5 py-0.5 rounded-full border border-theme-border text-theme-accent font-bold font-mono">
-                      AI探友
+                      AI伴读
                     </span>
                   </div>
                   <div class="text-[10px] text-theme-muted mt-0.5">
-                    {{ p.isBot ? '智能协作助手' : '真人玩家' }}
+                    {{ p.isBot ? '学术协作伴读' : '研读学员' }}
                   </div>
                 </div>
               </div>
@@ -172,7 +172,7 @@ const handleJoin = () => {
         <!-- Launch button -->
         <footer class="pt-4 border-t border-theme-border flex items-center justify-between">
           <span class="text-xs text-theme-muted">
-            支持 2~4 名侦探开局，全员已就绪！
+            支持 2~4 名研学者开课，全员已就绪！
           </span>
 
           <button
@@ -180,7 +180,7 @@ const handleJoin = () => {
             @click="emit('startGame')"
             class="px-8 py-3 rounded-2xl bg-theme-accent hover:bg-theme-accent-hover text-white font-extrabold text-sm transition shadow-md flex items-center space-x-2 cursor-pointer active:scale-95"
           >
-            <span>正式开始调查</span>
+            <span>开启讲义共研研习</span>
             <Play class="w-4 h-4 fill-white text-white" />
           </button>
         </footer>
@@ -190,7 +190,7 @@ const handleJoin = () => {
       <div v-if="activeTab === 'create'" class="p-6 md:p-8 space-y-5">
         <div>
           <label class="text-xs font-bold text-theme-ink block mb-1.5">
-            你的侦探昵称：
+            你的研学昵称：
           </label>
           <input
             type="text"
@@ -205,7 +205,7 @@ const handleJoin = () => {
             v-model="includeBotsCheck"
             class="rounded accent-theme-accent"
           />
-          <span>自动补充 2 名模拟探友（侦探小林、解密达人阿强）以供测试</span>
+          <span>自动补充 2 名模拟学友（伴读生·林岚、推导学友·阿强）以供测试</span>
         </label>
 
         <button
@@ -213,7 +213,7 @@ const handleJoin = () => {
           @click="handleCreate"
           class="w-full py-3 rounded-2xl bg-theme-accent hover:bg-theme-accent-hover text-white font-extrabold text-xs transition shadow-sm cursor-pointer"
         >
-          创建并进入房间
+          创建并开设研学讲堂
         </button>
       </div>
 
@@ -221,7 +221,7 @@ const handleJoin = () => {
       <div v-if="activeTab === 'join'" class="p-6 md:p-8 space-y-5">
         <div>
           <label class="text-xs font-bold text-theme-ink block mb-1.5">
-            房间口令代码 (Room Code)：
+            讲堂口令代码 (Room Code)：
           </label>
           <input
             type="text"
@@ -247,7 +247,7 @@ const handleJoin = () => {
           :disabled="!joinCodeInput.trim()"
           class="w-full py-3 rounded-2xl bg-theme-accent hover:bg-theme-accent-hover text-white font-extrabold text-xs disabled:opacity-40 transition shadow-sm cursor-pointer"
         >
-          加入指定房间
+          加入指定研学讲堂
         </button>
       </div>
     </div>

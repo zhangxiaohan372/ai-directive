@@ -222,6 +222,35 @@ class SoundEngine {
     }
   }
 
+  /**
+   * 印章/盖印微顿沉闷声效 (Procedural Stamp Thud)
+   */
+  public playStampThud() {
+    this.initContext();
+    if (this.isMuted || !this.ctx) return;
+
+    try {
+      const t = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(120, t);
+      osc.frequency.exponentialRampToValueAtTime(40, t + 0.08);
+
+      gain.gain.setValueAtTime(0.12, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+
+      osc.start(t);
+      osc.stop(t + 0.1);
+    } catch (err) {
+      console.warn('[SoundEngine] 播放盖章音失败:', err);
+    }
+  }
+
   public playClueInspectTone() {
     this.initContext();
     if (this.isMuted || !this.ctx) return;

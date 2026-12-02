@@ -27,6 +27,8 @@ import {
   Volume2,
   VolumeX,
   Scale,
+  Pin,
+  Paperclip,
 } from 'lucide-vue-next';
 
 interface Props {
@@ -259,7 +261,10 @@ const handleSimulateScriptIngest = () => {
 </script>
 
 <template>
-  <div class="min-h-screen flex flex-col font-serif select-none antialiased transition-colors duration-300 bg-theme-desk text-theme-ink">
+  <div class="relative min-h-screen flex flex-col font-serif select-none antialiased transition-colors duration-300 bg-theme-desk text-theme-ink">
+    <!-- 0. Global Tactile Dossier & Detective Desk Background Layer (Replaced Inline Style with Global Component) -->
+    <DossierBackground :fixed="true" variant="dual" />
+
     <!-- 1. TOP NAVBAR -->
     <header class="h-16 px-6 sm:px-10 border-b border-theme-border bg-theme-card/95 flex items-center justify-between shrink-0 sticky top-0 z-40 backdrop-blur-md transition-colors duration-300">
       <!-- Left: Brand Logo & Title -->
@@ -345,21 +350,21 @@ const handleSimulateScriptIngest = () => {
           <span>侦</span>
         </div>
 
-        <!-- Primary Action Button: 进入试玩 -->
+        <!-- Primary Action Button: 进入试玩 (Tactile Dossier Cinnabar Seal) -->
         <button
           type="button"
           @click="emit('playCase', currentCase)"
           :disabled="!validationReport.isValid"
-          class="flex items-center gap-2 px-5 py-2 rounded-xl font-serif font-black text-xs sm:text-sm tracking-wide transition shadow-sm bg-theme-accent hover:bg-theme-accent-hover text-white cursor-pointer active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
+          class="dossier-seal-btn group"
         >
-          <Play class="w-3.5 h-3.5 fill-current" />
+          <Play class="w-3.5 h-3.5 fill-current transition-transform duration-150 group-hover:scale-110" />
           <span>进入试玩</span>
         </button>
       </div>
     </header>
 
     <!-- 2. THREE-COLUMN EDITORIAL DESK WORKSPACE -->
-    <div class="flex-1 max-w-360 w-full mx-auto p-4 sm:p-6 flex flex-col lg:flex-row gap-6 min-h-0">
+    <div class="flex-1 max-w-360 w-full mx-auto p-4 sm:p-6 flex flex-col lg:flex-row gap-6 min-h-0 relative z-10">
       <!-- LEFT COLUMN: 案件导航 -->
       <aside class="w-full lg:w-56 shrink-0 flex flex-col justify-between space-y-6">
         <div class="space-y-4">
@@ -419,8 +424,8 @@ const handleSimulateScriptIngest = () => {
           </nav>
         </div>
 
-        <!-- Bottom Card: 灵感卡住了？ -->
-        <div class="rounded-2xl p-4 border border-theme-border bg-theme-card text-theme-ink shadow-sm space-y-2 font-serif transition-colors">
+        <!-- Bottom Card: 灵感卡住了？ (Dossier Binder Note) -->
+        <div class="studio-dossier-card space-y-2">
           <h4 class="font-bold text-xs flex items-center gap-1.5 text-theme-ink">
             <Lightbulb class="w-3.5 h-3.5 text-theme-accent" />
             <span>灵感卡住了？</span>
@@ -544,12 +549,12 @@ const handleSimulateScriptIngest = () => {
           </div>
         </div>
 
-        <!-- AI 剧本生成管线横幅 -->
-        <div class="rounded-2xl p-5 border border-theme-border bg-theme-card text-theme-ink shadow-sm font-serif transition-colors">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <!-- AI 剧本生成管线横幅 (Topological Blueprint & Brass Trim) -->
+        <div class="studio-blueprint-banner">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 relative z-10">
             <div class="space-y-1">
               <div class="flex items-center gap-2">
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-theme-card-subtle text-theme-accent border border-theme-border">
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-theme-card-subtle text-theme-accent border border-theme-border shadow-2xs">
                   LangGraph 工作流已激活
                 </span>
                 <span class="text-xs font-mono text-theme-muted">
@@ -568,9 +573,9 @@ const handleSimulateScriptIngest = () => {
               <button
                 type="button"
                 @click="sound.playClueFound(); isLangGraphModalOpen = true"
-                class="px-4 py-2 rounded-xl text-xs font-bold transition shadow-xs flex items-center gap-1.5 cursor-pointer bg-theme-accent hover:bg-theme-accent-hover text-white"
+                class="dossier-seal-btn group"
               >
-                <Zap class="w-3.5 h-3.5 fill-current" />
+                <Zap class="w-3.5 h-3.5 fill-current transition-transform duration-150 group-hover:scale-110" />
                 <span>进入 LangGraph 拓扑</span>
               </button>
             </div>
@@ -579,29 +584,44 @@ const handleSimulateScriptIngest = () => {
 
         <!-- TAB 1: OUTLINE -->
         <div v-if="activeSection === 'OUTLINE'" class="space-y-6 animate-fadeIn">
-          <!-- 故事梗概 -->
-          <div class="studio-card space-y-3">
-            <div class="flex items-center justify-between">
-              <h3 class="font-bold text-sm tracking-wide text-theme-ink">
-                故事梗概 (Case Synopsis)
-              </h3>
+          <!-- 故事梗概 (Authentic Ruled Legal Manuscript Pad with Paperclip) -->
+          <div class="studio-manuscript-card relative">
+            <!-- Vintage Paperclip Accent -->
+            <div class="absolute -top-3 left-6 sm:left-8 z-20 flex items-center gap-1.5 pointer-events-none" title="案卷回形针装订">
+              <Paperclip class="w-6 h-6 text-theme-muted/80 -rotate-45 drop-shadow-xs" />
+            </div>
+
+            <div class="flex items-center justify-between pb-2.5 border-b border-theme-border/60 mb-2">
+              <div class="flex items-center gap-2 pl-6 sm:pl-7">
+                <h3 class="font-bold text-sm tracking-wide text-theme-ink font-serif">
+                  故事梗概 (Case Synopsis)
+                </h3>
+                <span class="text-[10px] font-mono px-1.5 py-0.5 rounded border border-theme-border bg-theme-surface text-theme-muted">
+                  侦探手稿
+                </span>
+              </div>
               <span class="text-xs font-mono text-theme-muted">
                 字数：{{ currentCase.summary.length }}
               </span>
             </div>
-            <textarea
-              :value="currentCase.summary"
-              @input="(e) => handleUpdateCaseField('summary', (e.target as HTMLTextAreaElement).value)"
-              rows="4"
-              class="studio-input resize-none"
-            />
+
+            <!-- Ruled Pad Notebook Background Area -->
+            <div class="studio-ruled-pad-container">
+              <textarea
+                :value="currentCase.summary"
+                @input="(e) => handleUpdateCaseField('summary', (e.target as HTMLTextAreaElement).value)"
+                rows="4"
+                placeholder="在此记录案卷背景、核心死者状态与第一现场关键情境..."
+                class="studio-ruled-textarea"
+              />
+            </div>
           </div>
 
-          <!-- 叙事节奏卡片 -->
-          <div class="studio-card space-y-4">
+          <!-- 叙事节奏卡片 (Pinned Index Memo Notes on Dossier Desk) -->
+          <div class="studio-manuscript-card space-y-4">
             <div class="flex items-center justify-between">
               <div>
-                <h3 class="font-bold text-sm tracking-wide text-theme-ink">
+                <h3 class="font-bold text-sm tracking-wide text-theme-ink font-serif">
                   叙事推进节奏 (Narrative Progression Beats)
                 </h3>
                 <p class="text-xs mt-0.5 text-theme-muted">
@@ -611,28 +631,34 @@ const handleSimulateScriptIngest = () => {
               <button
                 type="button"
                 @click="handleAddBeat"
-                class="px-3 py-1.5 rounded-xl border border-theme-border bg-theme-surface hover:bg-theme-card-subtle text-theme-accent text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs"
+                class="px-3 py-1.5 rounded-xl border border-theme-border bg-theme-surface hover:bg-theme-card-subtle text-theme-accent text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs active:scale-95"
               >
                 <Plus class="w-3.5 h-3.5 text-theme-accent" />
                 <span>新增转折</span>
               </button>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 pt-1">
               <div
-                v-for="beat in narrativeBeats"
+                v-for="(beat, idx) in narrativeBeats"
                 :key="beat.id"
-                class="p-3.5 rounded-xl border border-theme-border bg-theme-surface space-y-1.5 relative group"
+                class="studio-pinned-note group"
+                :class="[
+                  idx === 0 ? '-rotate-[0.6deg]' : idx === 1 ? 'rotate-[0.8deg]' : idx === 2 ? '-rotate-[0.4deg]' : 'rotate-[0.6deg]'
+                ]"
               >
-                <div class="flex items-center justify-between">
-                  <span
-                    class="text-[10px] px-2 py-0.5 rounded-md font-serif font-bold border border-theme-border bg-theme-card-subtle text-theme-accent"
-                  >
+                <!-- Brass Pushpin Header Accent -->
+                <div class="absolute -top-2 left-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full border border-stone-500/70 bg-linear-to-b from-amber-200 via-amber-400 to-amber-700 shadow-xs flex items-center justify-center z-10">
+                  <div class="w-1 h-1 rounded-full bg-stone-900/40" />
+                </div>
+
+                <div class="flex items-center justify-between pt-1">
+                  <span class="text-[10px] px-2 py-0.5 rounded font-serif font-bold border border-theme-border bg-theme-card-subtle text-theme-accent tracking-wider">
                     {{ beat.stage }}
                   </span>
-                  <span class="text-[10px] font-mono text-theme-muted opacity-50">#{{ beat.id }}</span>
+                  <span class="text-[10px] font-mono text-theme-muted opacity-60">#{{ beat.id }}</span>
                 </div>
-                <h4 class="font-bold text-xs text-theme-ink">
+                <h4 class="font-bold text-xs text-theme-ink leading-relaxed">
                   {{ beat.title }}
                 </h4>
               </div>
@@ -642,37 +668,40 @@ const handleSimulateScriptIngest = () => {
 
         <!-- TAB 2: SUSPECTS -->
         <div v-else-if="activeSection === 'SUSPECTS'" class="space-y-6 animate-fadeIn">
-          <div class="studio-card space-y-4">
+          <div class="dossier-card-sheet p-6 space-y-4">
             <div class="flex items-center justify-between pb-2 border-b border-theme-border">
               <div>
-                <h3 class="font-bold text-sm tracking-wide text-theme-ink">
+                <h3 class="font-bold text-sm tracking-wide text-theme-ink font-serif">
                   涉案嫌疑人设定与防剧透回答边界 (Suspect Roster & NPC Guardrails)
                 </h3>
                 <p class="text-xs mt-0.5 text-theme-muted">
                   4 位涉案人员的动机、不在场证明、作案嫌疑度与 LLM 防剧透知识库指令
                 </p>
               </div>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded border border-theme-border bg-theme-surface text-theme-muted">
+                CONFIDENTIAL // 涉案口供
+              </span>
             </div>
 
             <!-- Suspects Grid -->
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div
-                v-for="s in currentCase.suspects"
+                v-for="(s, sIdx) in currentCase.suspects"
                 :key="s.id"
-                class="studio-suspect-card"
+                class="dossier-suspect-dossier space-y-3"
                 :class="{ 'is-culprit': s.id === currentCase.trueCulpritId }"
               >
                 <div class="flex items-center justify-between">
                   <div class="flex items-center gap-2.5">
-                    <span class="w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs bg-theme-surface border border-theme-border text-theme-accent">
+                    <span class="w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs bg-theme-surface border border-theme-border text-theme-accent shadow-xs">
                       {{ s.name.slice(0, 1) }}
                     </span>
                     <div>
                       <div class="flex items-center gap-2">
-                        <span class="font-bold text-sm text-theme-ink">{{ s.name }}</span>
+                        <span class="font-bold text-sm text-theme-ink font-serif">{{ s.name }}</span>
                         <span
                           v-if="s.id === currentCase.trueCulpritId"
-                          class="text-[10px] px-2 py-0.5 rounded-full bg-theme-accent text-white font-mono font-bold shadow-xs"
+                          class="rubber-stamp"
                         >
                           真实凶手
                         </span>
@@ -680,9 +709,12 @@ const handleSimulateScriptIngest = () => {
                       <span class="text-xs text-theme-muted">{{ s.title }} · {{ s.age }}岁</span>
                     </div>
                   </div>
+                  <span class="text-[10px] font-mono text-theme-muted opacity-60">
+                    #SUSPECT-0{{ sIdx + 1 }}
+                  </span>
                 </div>
 
-                <div class="text-xs space-y-1.5 leading-relaxed text-theme-secondary">
+                <div class="text-xs space-y-1.5 leading-relaxed text-theme-secondary font-serif">
                   <div><strong class="text-theme-ink">动机：</strong>{{ s.motiveSummary }}</div>
                   <div><strong class="text-theme-secondary">不在场证明：</strong>{{ s.alibi }}</div>
                 </div>
@@ -690,11 +722,11 @@ const handleSimulateScriptIngest = () => {
             </div>
 
             <!-- Interactive NPC Boundary Guard Simulation Panel -->
-            <div class="mt-6 p-5 rounded-2xl border border-theme-border bg-theme-card-subtle space-y-4">
+            <div class="mt-6 p-5 rounded-xl border border-theme-border bg-theme-card-subtle space-y-4">
               <div class="flex items-center justify-between">
                 <div class="flex items-center gap-2">
                   <ShieldCheck class="w-4 h-4 text-theme-accent" />
-                  <h4 class="font-bold text-xs sm:text-sm text-theme-ink">
+                  <h4 class="font-bold text-xs sm:text-sm text-theme-ink font-serif">
                     NPC 防剧透护栏沙盒测试 (Boundary Guard Simulation)
                   </h4>
                 </div>
@@ -728,7 +760,7 @@ const handleSimulateScriptIngest = () => {
                   <button
                     type="button"
                     @click="handleTestNPCBoundary(currentCase.suspects.find((s) => s.id === testingNpcId)?.name || '嫌疑人', testQuestion)"
-                    class="px-4 py-1.5 rounded-xl text-xs font-bold transition shadow-xs cursor-pointer bg-theme-accent hover:bg-theme-accent-hover text-white"
+                    class="dossier-seal-btn-sm"
                   >
                     模拟质询
                   </button>
@@ -748,10 +780,16 @@ const handleSimulateScriptIngest = () => {
 
         <!-- TAB 3: SCENES -->
         <div v-else-if="activeSection === 'SCENES'" class="space-y-6 animate-fadeIn">
-          <div class="studio-card space-y-4">
-            <h3 class="font-bold text-sm tracking-wide text-theme-ink">
-              涉案空间与三维勘验场景 (Scenes & Locations)
-            </h3>
+          <div class="dossier-card-sheet p-6 space-y-4">
+            <div class="flex items-center justify-between pb-2 border-b border-theme-border">
+              <h3 class="font-bold text-sm tracking-wide text-theme-ink font-serif">
+                涉案空间与三维勘验场景 (Scenes & Locations)
+              </h3>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded border border-theme-border bg-theme-surface text-theme-muted">
+                SCENE DOSSIER
+              </span>
+            </div>
+
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div
                 v-for="loc in GALLERY_ROOMS"
@@ -760,15 +798,15 @@ const handleSimulateScriptIngest = () => {
                 :class="{ 'is-crime-scene': loc.isCrimeScene }"
               >
                 <div class="flex items-center justify-between">
-                  <span class="font-bold text-sm flex items-center gap-1.5 text-theme-ink">
+                  <span class="font-bold text-sm flex items-center gap-1.5 text-theme-ink font-serif">
                     <Compass class="w-4 h-4 text-theme-accent" />
                     <span>{{ loc.name }}</span>
                   </span>
-                  <span v-if="loc.isCrimeScene" class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-theme-accent/15 text-theme-accent border border-theme-accent/30 font-bold">
+                  <span v-if="loc.isCrimeScene" class="rubber-stamp">
                     案发现场
                   </span>
                 </div>
-                <p class="text-xs text-theme-secondary leading-relaxed">{{ loc.desc }}</p>
+                <p class="text-xs text-theme-secondary leading-relaxed font-serif">{{ loc.desc }}</p>
                 <div class="pt-2 border-t border-theme-border text-[11px] font-mono text-theme-muted">
                   包含物证：{{ loc.availableClues.length }} 件
                 </div>
@@ -779,10 +817,16 @@ const handleSimulateScriptIngest = () => {
 
         <!-- TAB 4: CLUES -->
         <div v-else-if="activeSection === 'CLUES'" class="space-y-6 animate-fadeIn">
-          <div class="studio-card space-y-4">
-            <h3 class="font-bold text-sm tracking-wide text-theme-ink">
-              微观物证清单与鉴识注记 (Clues & Forensic Traces)
-            </h3>
+          <div class="dossier-card-sheet p-6 space-y-4">
+            <div class="flex items-center justify-between pb-2 border-b border-theme-border">
+              <h3 class="font-bold text-sm tracking-wide text-theme-ink font-serif">
+                微观物证清单与鉴识注记 (Clues & Forensic Traces)
+              </h3>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded border border-theme-border bg-theme-surface text-theme-muted">
+                EXHIBIT CATALOG
+              </span>
+            </div>
+
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div
                 v-for="clue in currentCase.clues"
@@ -791,22 +835,22 @@ const handleSimulateScriptIngest = () => {
                 :class="{ 'is-crucial': clue.isCrucial }"
               >
                 <div class="flex items-center justify-between">
-                  <span class="font-bold text-sm flex items-center gap-1.5 text-theme-ink">
+                  <span class="font-bold text-sm flex items-center gap-1.5 text-theme-ink font-serif">
                     <Key class="w-4 h-4 text-theme-accent" />
                     <span>{{ clue.name }}</span>
                   </span>
                   <span
                     v-if="clue.isCrucial"
-                    class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-theme-accent text-white font-bold shadow-xs"
+                    class="rubber-stamp"
                   >
                     关键铁证
                   </span>
                 </div>
-                <p class="text-xs text-theme-secondary leading-relaxed">{{ clue.detail }}</p>
-                <div v-if="clue.forensicNote" class="text-[11px] p-2 rounded bg-theme-surface border border-theme-border text-theme-accent">
+                <p class="text-xs text-theme-secondary leading-relaxed font-serif">{{ clue.detail }}</p>
+                <div v-if="clue.forensicNote" class="text-[11px] p-2 rounded bg-theme-surface border border-theme-border text-theme-accent font-serif">
                   <strong>法医注记：</strong>{{ clue.forensicNote }}
                 </div>
-                <div v-if="clue.tags.length" class="text-[11px] p-2 rounded bg-theme-surface border border-theme-border text-theme-muted">
+                <div v-if="clue.tags.length" class="text-[11px] p-2 rounded bg-theme-surface border border-theme-border text-theme-muted font-serif">
                   <strong>鉴识特征：</strong>{{ clue.tags.join(' · ') }}
                 </div>
               </div>
@@ -816,20 +860,26 @@ const handleSimulateScriptIngest = () => {
 
         <!-- TAB 5: TIMELINE -->
         <div v-else-if="activeSection === 'TIMELINE'" class="space-y-6 animate-fadeIn">
-          <div class="studio-card space-y-4">
-            <h3 class="font-bold text-sm tracking-wide text-theme-ink">
-              案发精确时空时间线 (Timeline Events)
-            </h3>
+          <div class="dossier-card-sheet p-6 space-y-4">
+            <div class="flex items-center justify-between pb-2 border-b border-theme-border">
+              <h3 class="font-bold text-sm tracking-wide text-theme-ink font-serif">
+                案发精确时空时间线 (Timeline Events)
+              </h3>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded border border-theme-border bg-theme-surface text-theme-muted">
+                CHRONOLOGY LOG
+              </span>
+            </div>
+
             <div class="space-y-3">
               <div
                 v-for="(ev, idx) in currentCase.timeline"
                 :key="idx"
-                class="p-3.5 rounded-xl border border-theme-border bg-theme-surface flex items-start gap-4"
+                class="p-3.5 rounded-lg border border-theme-border bg-theme-surface flex items-start gap-4 shadow-2xs"
               >
                 <span class="font-mono font-bold text-xs text-theme-accent shrink-0 mt-0.5">
                   {{ ev.time }}
                 </span>
-                <div class="space-y-1">
+                <div class="space-y-1 font-serif">
                   <div class="flex items-center gap-2">
                     <span class="font-bold text-xs text-theme-ink">{{ ev.location }}</span>
                     <span class="text-[11px] text-theme-muted font-mono">涉案: {{ ev.actor }}</span>
@@ -854,10 +904,10 @@ const handleSimulateScriptIngest = () => {
 
       <!-- RIGHT COLUMN: RIGOR & VALIDATION (280px) -->
       <aside class="w-full lg:w-72 shrink-0 space-y-6">
-        <!-- Rigor Score Card -->
-        <div class="studio-side-card space-y-4">
-          <div class="flex items-center justify-between">
-            <h3 class="font-bold text-sm tracking-wide text-theme-ink">
+        <!-- Rigor Score Card (Dossier File Folio Card) -->
+        <div class="dossier-folio-card space-y-4">
+          <div class="flex items-center justify-between pb-1.5 border-b border-theme-border/70">
+            <h3 class="font-bold text-sm tracking-wide text-theme-ink font-serif">
               确定性规则校验
             </h3>
             <span
@@ -868,7 +918,7 @@ const handleSimulateScriptIngest = () => {
             </span>
           </div>
 
-          <p class="text-xs leading-relaxed text-theme-secondary">
+          <p class="text-xs leading-relaxed text-theme-secondary font-serif">
             {{ validationReport.isValid ? '规则闭环全绿通过，不存在时空或密室锁闭冲突。' : `存在 ${validationReport.conflicts.length} 处硬逻辑冲突，建议执行自愈修复。` }}
           </p>
 
@@ -876,27 +926,32 @@ const handleSimulateScriptIngest = () => {
             v-if="!validationReport.isValid"
             type="button"
             @click="handleTriggerSelfRepair"
-            class="w-full flex items-center justify-center gap-2 py-2 rounded-xl text-xs font-bold transition shadow-xs cursor-pointer bg-theme-accent hover:bg-theme-accent-hover text-white"
+            class="w-full dossier-seal-btn group"
           >
-            <RotateCcw class="w-3.5 h-3.5" />
+            <RotateCcw class="w-3.5 h-3.5 transition-transform duration-150 group-hover:-rotate-90" />
             <span>执行自愈重规划</span>
           </button>
 
           <button
             type="button"
             @click="activeSection = 'LOGIC_VERIFY'"
-            class="w-full flex items-center justify-center gap-1.5 py-1.5 rounded-xl border border-theme-border bg-theme-surface hover:bg-theme-card-subtle text-theme-accent text-xs font-medium transition cursor-pointer"
+            class="w-full flex items-center justify-center gap-1.5 py-1.5 rounded-lg border border-theme-border bg-theme-surface hover:bg-theme-card-subtle text-theme-accent text-xs font-serif font-medium transition cursor-pointer shadow-2xs"
           >
             <Scale class="w-3.5 h-3.5 text-theme-accent" />
             <span>查看完整逻辑校验图表 →</span>
           </button>
         </div>
 
-        <!-- Case Metadata Card -->
-        <div class="studio-side-card space-y-3 text-xs">
-          <h3 class="font-bold text-sm tracking-wide text-theme-ink">
-            案卷关键属性
-          </h3>
+        <!-- Case Metadata Card (Dossier File Folio Card) -->
+        <div class="dossier-folio-card space-y-3 text-xs font-serif">
+          <div class="flex items-center justify-between pb-1.5 border-b border-theme-border/70">
+            <h3 class="font-bold text-sm tracking-wide text-theme-ink">
+              案卷关键属性
+            </h3>
+            <span class="text-[9px] font-mono text-theme-muted opacity-60 uppercase">
+              META // DOSSIER
+            </span>
+          </div>
           <div class="space-y-2 text-theme-secondary">
             <div class="flex items-center justify-between">
               <span>预设凶手：</span>
@@ -968,7 +1023,7 @@ const handleSimulateScriptIngest = () => {
           <button
             type="button"
             @click="handleSimulateScriptIngest"
-            class="px-5 py-1.5 rounded-xl text-xs font-bold shadow-xs cursor-pointer bg-theme-accent hover:bg-theme-accent-hover text-white"
+            class="dossier-seal-btn"
           >
             开始解析注入
           </button>
@@ -1021,12 +1076,46 @@ const handleSimulateScriptIngest = () => {
 <style scoped>
 @reference "../../index.css";
 
+.studio-blueprint-banner {
+  @apply rounded-xl p-5 border border-theme-border bg-theme-card text-theme-ink shadow-sm font-serif relative overflow-hidden transition-colors;
+  background-image: radial-gradient(var(--border-subtle) 1px, transparent 1px);
+  background-size: 14px 14px;
+}
+
+.studio-manuscript-card {
+  @apply rounded-xl p-5 sm:p-6 border border-theme-border bg-theme-card text-theme-ink shadow-sm font-serif transition-colors relative;
+}
+
+.studio-ruled-pad-container {
+  @apply w-full rounded-lg p-3 sm:p-4 border border-theme-border/70 bg-theme-surface/75 text-theme-ink relative transition;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 27px,
+    var(--border-subtle) 28px
+  );
+  background-size: 100% 28px;
+}
+
+.studio-ruled-textarea {
+  @apply w-full text-xs font-serif leading-[28px] bg-transparent border-0 focus:outline-none resize-none text-theme-ink tracking-wide;
+}
+
+.studio-pinned-note {
+  @apply p-4 rounded-lg border border-theme-border bg-theme-surface space-y-2 relative transition-all duration-200 hover:rotate-0 hover:scale-[1.02] hover:shadow-md cursor-pointer;
+  box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.08);
+}
+
+.studio-dossier-card {
+  @apply rounded-xl p-5 border border-theme-border bg-theme-card text-theme-ink shadow-sm font-serif relative overflow-hidden transition-colors;
+}
+
 .studio-card {
-  @apply rounded-2xl p-6 border border-theme-border bg-theme-card text-theme-ink shadow-sm font-serif;
+  @apply rounded-xl p-6 border border-theme-border bg-theme-card text-theme-ink shadow-sm font-serif relative transition-colors;
 }
 
 .studio-side-card {
-  @apply rounded-2xl p-5 border border-theme-border bg-theme-card text-theme-ink shadow-sm font-serif;
+  @apply rounded-xl p-5 border border-theme-border bg-theme-card text-theme-ink shadow-sm font-serif relative transition-colors;
 }
 
 .studio-nav-btn {
@@ -1086,18 +1175,42 @@ const handleSimulateScriptIngest = () => {
 }
 
 .studio-location-card {
-  @apply p-4 rounded-xl border border-theme-border bg-theme-surface space-y-2;
+  @apply p-4 rounded-md border border-theme-border bg-theme-surface space-y-2 relative transition duration-150 pl-5;
+  box-shadow: 0 1px 3px rgba(35, 20, 10, 0.08);
 }
 
-.studio-location-card.is-crime-scene {
-  @apply bg-theme-card-subtle border-theme-accent/40;
+.studio-location-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 4px;
+  background-color: var(--border-subtle);
+  border-radius: 4px 0 0 4px;
+}
+
+.studio-location-card.is-crime-scene::before {
+  background-color: var(--color-accent);
 }
 
 .studio-clue-card {
-  @apply p-4 rounded-xl border border-theme-border bg-theme-surface space-y-2;
+  @apply p-4 rounded-md border border-theme-border bg-theme-surface space-y-2 relative transition duration-150 pl-5;
+  box-shadow: 0 1px 3px rgba(35, 20, 10, 0.08);
 }
 
-.studio-clue-card.is-crucial {
-  @apply bg-theme-card-subtle border-theme-accent/60;
+.studio-clue-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 4px;
+  background-color: var(--border-subtle);
+  border-radius: 4px 0 0 4px;
+}
+
+.studio-clue-card.is-crucial::before {
+  background-color: var(--color-accent);
 }
 </style>
