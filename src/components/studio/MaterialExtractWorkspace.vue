@@ -186,22 +186,22 @@ const scrollToPoint = (pId: string) => {
         <!-- 左页主体 -->
         <template #left>
           <div class="space-y-3.5">
-            <!-- 录入来源切换 (克制直角) -->
+            <!-- 录入来源切换 (纯直角典籍风格) -->
             <div class="flex items-center justify-between">
               <span class="text-xs font-bold text-theme-ink">文献来源</span>
               <div class="flex items-center gap-1 text-xs">
                 <button
                   type="button"
-                  class="px-2.5 py-0.5 border rounded-[2px] transition-colors cursor-pointer"
-                  :class="inputSourceTab === 'upload' ? 'border-theme-accent bg-theme-accent text-white font-bold' : 'border-theme-border text-theme-muted hover:text-theme-ink'"
+                  class="px-2.5 py-0.5 border rounded-none transition-colors cursor-pointer"
+                  :class="inputSourceTab === 'upload' ? 'border-theme-accent bg-theme-accent text-theme-on-accent font-bold' : 'border-theme-border text-theme-muted hover:text-theme-ink'"
                   @click="inputSourceTab = 'upload'"
                 >
                   本地上传
                 </button>
                 <button
                   type="button"
-                  class="px-2.5 py-0.5 border rounded-[2px] transition-colors cursor-pointer"
-                  :class="inputSourceTab === 'sample' ? 'border-theme-accent bg-theme-accent text-white font-bold' : 'border-theme-border text-theme-muted hover:text-theme-ink'"
+                  class="px-2.5 py-0.5 border rounded-none transition-colors cursor-pointer"
+                  :class="inputSourceTab === 'sample' ? 'border-theme-accent bg-theme-accent text-theme-on-accent font-bold' : 'border-theme-border text-theme-muted hover:text-theme-ink'"
                   @click="inputSourceTab = 'sample'"
                 >
                   学术范本
@@ -209,7 +209,7 @@ const scrollToPoint = (pId: string) => {
               </div>
             </div>
 
-            <!-- 上传区 (克制微角，杜绝大虚线框) -->
+            <!-- 上传区 -->
             <div v-show="inputSourceTab === 'upload'">
               <MaterialFileUploadZone
                 @fileLoaded="handleFileLoaded"
@@ -224,7 +224,7 @@ const scrollToPoint = (pId: string) => {
                 :key="s.id"
                 type="button"
                 @click="handleSelectSample(s)"
-                class="px-2.5 py-1 text-xs border rounded-[2px] cursor-pointer transition-colors"
+                class="px-2.5 py-1 text-xs border rounded-none cursor-pointer transition-colors"
                 :class="selectedDocId === s.id ? 'border-theme-accent text-theme-accent font-bold bg-theme-surface' : 'border-theme-border text-theme-muted hover:text-theme-ink'"
               >
                 {{ s.name }}
@@ -238,7 +238,7 @@ const scrollToPoint = (pId: string) => {
                 type="text"
                 v-model="docTitleInput"
                 placeholder="输入讲义文献书名..."
-                class="w-full px-2.5 py-1.5 text-xs font-serif rounded-[2px] border border-theme-border bg-theme-surface text-theme-ink outline-none focus:border-theme-accent"
+                class="w-full px-2.5 py-1.5 text-xs font-serif rounded-none border border-theme-border bg-theme-surface text-theme-ink outline-none focus:border-theme-accent"
               />
             </div>
 
@@ -250,7 +250,7 @@ const scrollToPoint = (pId: string) => {
                   <button
                     type="button"
                     @click="textPreviewMode = false"
-                    class="px-2 py-0.5 rounded-[2px] border transition-colors cursor-pointer"
+                    class="px-2 py-0.5 rounded-none border transition-colors cursor-pointer"
                     :class="!textPreviewMode ? 'border-theme-accent bg-theme-accent/15 text-theme-accent font-bold' : 'border-theme-border text-theme-muted hover:text-theme-ink'"
                   >
                     源码编辑
@@ -258,7 +258,7 @@ const scrollToPoint = (pId: string) => {
                   <button
                     type="button"
                     @click="textPreviewMode = true"
-                    class="px-2 py-0.5 rounded-[2px] border transition-colors cursor-pointer"
+                    class="px-2 py-0.5 rounded-none border transition-colors cursor-pointer"
                     :class="textPreviewMode ? 'border-theme-accent bg-theme-accent/15 text-theme-accent font-bold' : 'border-theme-border text-theme-muted hover:text-theme-ink'"
                   >
                     排版预览
@@ -271,12 +271,12 @@ const scrollToPoint = (pId: string) => {
                 v-model="docContentInput"
                 rows="9"
                 placeholder="录入或粘贴文献原文（支持 Markdown / LaTeX）..."
-                class="w-full p-2.5 text-xs font-serif leading-relaxed rounded-[2px] border border-theme-border bg-theme-surface text-theme-ink outline-none focus:border-theme-accent resize-none scrollbar-kraft"
+                class="w-full p-2.5 text-xs font-serif leading-relaxed rounded-none border border-theme-border bg-theme-surface text-theme-ink outline-none focus:border-theme-accent resize-none scrollbar-kraft"
               />
 
               <div
                 v-else
-                class="w-full h-[178px] p-2.5 text-xs font-serif leading-relaxed rounded-[2px] border border-theme-border bg-theme-surface/70 text-theme-ink overflow-y-auto scrollbar-kraft space-y-2"
+                class="w-full h-44 p-2.5 text-xs font-serif leading-relaxed rounded-none border border-theme-border bg-theme-surface/70 text-theme-ink overflow-y-auto scrollbar-kraft space-y-2"
               >
                 <div
                   v-for="(para, pIdx) in docContentInput.split('\n\n')"
@@ -312,7 +312,7 @@ const scrollToPoint = (pId: string) => {
 
         <!-- 右页眉 -->
         <template #right-header>
-          <span class="text-[10px] text-theme-muted font-mono tracking-widest">KNOWLEDGE STRUCTURE</span>
+          <span class="text-xs text-theme-muted font-serif tracking-widest">考点结构</span>
           <span class="text-xs font-serif font-bold text-theme-ink tracking-wide">解构考点与出处核验</span>
         </template>
 
@@ -323,7 +323,7 @@ const scrollToPoint = (pId: string) => {
               v-for="(point, idx) in extractedPoints"
               :key="point.id"
               :id="`point-card-${point.id}`"
-              class="p-3.5 rounded-[2px] border transition-colors bg-theme-surface/70"
+              class="p-3.5 rounded-none border transition-colors bg-theme-surface/70"
               :class="activePointId === point.id ? 'border-theme-accent' : 'border-theme-border/70'"
             >
               <!-- 考点题头 -->
@@ -332,7 +332,7 @@ const scrollToPoint = (pId: string) => {
                   <span class="text-theme-accent font-mono">§ {{ idx + 1 }}.</span>
                   <span>{{ formatPointTitle(point.name) }}</span>
                 </div>
-                <span class="text-[10px] text-theme-success flex items-center gap-1">
+                <span class="text-[11px] text-theme-success flex items-center gap-1">
                   <CheckCircle2 class="w-3 h-3" />
                   <span>出处比对校验完成</span>
                 </span>
@@ -441,7 +441,7 @@ const scrollToPoint = (pId: string) => {
   padding: 6px 8px;
   background-color: var(--bg-card-subtle);
   border: 1px solid var(--border-subtle);
-  border-radius: 2px;
+  border-radius: 0;
   margin-top: 6px;
 }
 
@@ -457,12 +457,12 @@ const scrollToPoint = (pId: string) => {
   line-height: 1.5;
 }
 
-/* 操作按键 (克制微角) */
+/* 操作按键 (统一直角典籍按键) */
 .book-action-btn {
   padding: 7px 16px;
   font-size: 12px;
   font-weight: 700;
-  border-radius: 2px;
+  border-radius: 0;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -473,15 +473,11 @@ const scrollToPoint = (pId: string) => {
 
 .book-action-btn.is-verify {
   background-color: var(--color-accent);
-  color: #FFFFFF;
+  color: var(--on-accent);
 }
 
-:global([data-theme="dark"]) .book-action-btn.is-verify,
-:global(.dark) .book-action-btn.is-verify {
-  background-color: #D4A244;
-  color: #120D09;
-  font-weight: 800;
-  box-shadow: 0 2px 8px rgba(212, 162, 68, 0.25);
+.book-action-btn.is-verify:hover:not(:disabled) {
+  background-color: var(--color-accent-hover);
 }
 
 .book-action-btn:disabled {
@@ -505,8 +501,8 @@ const scrollToPoint = (pId: string) => {
   background-color: var(--bg-card-subtle);
   border: 1px solid var(--border-strong);
   border-left: none;
-  border-radius: 0 2px 2px 0;
-  font-size: 10px;
+  border-radius: 0;
+  font-size: 11px;
   font-family: serif;
   font-weight: 700;
   color: var(--text-muted);
@@ -525,7 +521,7 @@ const scrollToPoint = (pId: string) => {
 
 .book-fore-edge-tab.is-active {
   background-color: var(--color-accent);
-  color: #FFFFFF;
+  color: var(--on-accent);
   transform: translateX(4px);
   box-shadow: 3px 3px 6px rgba(0, 0, 0, 0.2);
 }

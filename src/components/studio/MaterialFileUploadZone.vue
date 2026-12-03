@@ -156,25 +156,25 @@ const clearCurrentFile = () => {
       @change="handleFileInputChange"
     />
 
-    <!-- 状态 1: 未上传状态 / 典雅牛皮纸手稿放置台 (温润大圆角，告别死硬直框) -->
+    <!-- 状态 1: 未上传状态 / 典雅直角手稿放置台 -->
     <div
       v-if="!activeFile && !isParsing"
-      class="group relative border border-dashed rounded-2xl p-6 transition-all duration-300 cursor-pointer text-center"
+      class="group relative border border-dashed rounded-none p-5 transition-all duration-300 cursor-pointer text-center"
       :class="[
         isDragging
-          ? 'border-theme-accent bg-theme-accent/10 scale-[1.01] shadow-md'
-          : 'border-theme-accent/30 bg-theme-surface/50 hover:border-theme-accent/60 hover:bg-theme-surface/80 shadow-2xs'
+          ? 'border-theme-accent bg-theme-accent/10 shadow-md'
+          : 'border-theme-accent/35 bg-theme-surface/60 hover:border-theme-accent/70 hover:bg-theme-surface/90 shadow-2xs'
       ]"
       @click="triggerSelectFile"
       @dragover.prevent="isDragging = true"
       @dragleave.prevent="isDragging = false"
       @drop.prevent="handleDragDrop"
     >
-      <div class="flex flex-col items-center justify-center space-y-3 py-1">
+      <div class="flex flex-col items-center justify-center space-y-2.5 py-1">
         <div
-          class="w-12 h-12 rounded-full border border-theme-border/80 flex items-center justify-center bg-theme-card shadow-xs group-hover:scale-105 transition-transform"
+          class="w-11 h-11 rounded-none border border-theme-border/80 flex items-center justify-center bg-theme-card shadow-xs group-hover:border-theme-accent/60 transition-colors"
         >
-          <UploadCloud class="w-6 h-6 text-theme-accent" />
+          <UploadCloud class="w-5 h-5 text-theme-accent" />
         </div>
 
         <div class="space-y-1">
@@ -188,7 +188,7 @@ const clearCurrentFile = () => {
 
         <button
           type="button"
-          class="mt-1 px-4 py-1.5 rounded-full border border-theme-accent/40 bg-theme-accent/10 text-theme-accent hover:bg-theme-accent hover:text-white transition-all text-xs font-serif font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-2xs"
+          class="mt-1 px-4 py-1.5 rounded-none border border-theme-accent/45 bg-theme-accent/12 text-theme-accent hover:bg-theme-accent hover:text-theme-on-accent transition-all text-xs font-serif font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-2xs"
           @click.stop="triggerSelectFile"
         >
           <FileUp class="w-3.5 h-3.5" />
@@ -200,7 +200,7 @@ const clearCurrentFile = () => {
     <!-- 状态 2: 正在解析读取中 -->
     <div
       v-else-if="isParsing"
-      class="border border-dashed border-theme-accent/60 rounded-2xl p-6 bg-theme-accent/5 flex flex-col items-center justify-center space-y-3 text-center"
+      class="border border-dashed border-theme-accent/60 rounded-none p-6 bg-theme-accent/5 flex flex-col items-center justify-center space-y-3 text-center"
     >
       <div class="w-8 h-8 rounded-full border-2 border-theme-accent border-t-transparent animate-spin" />
       <span class="text-xs font-serif font-bold text-theme-accent tracking-wide">
@@ -208,14 +208,14 @@ const clearCurrentFile = () => {
       </span>
     </div>
 
-    <!-- 状态 3: 文件已解析收录完成展示卡片 (温润圆角，细腻信息条) -->
+    <!-- 状态 3: 文件已解析收录完成展示卡片 -->
     <div
       v-else-if="activeFile"
-      class="p-4 rounded-2xl border border-theme-border/80 bg-theme-card-subtle/80 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs"
+      class="p-3.5 rounded-none border border-theme-border/80 bg-theme-card-subtle/80 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs"
     >
       <div class="flex items-center gap-3 min-w-0">
         <div
-          class="w-10 h-10 rounded-xl border border-theme-border flex items-center justify-center bg-theme-surface shrink-0 shadow-2xs text-theme-accent"
+          class="w-10 h-10 rounded-none border border-theme-border flex items-center justify-center bg-theme-surface shrink-0 shadow-2xs text-theme-accent"
         >
           <FileCheck2 class="w-5 h-5" />
         </div>
@@ -226,7 +226,7 @@ const clearCurrentFile = () => {
               {{ activeFile.name }}
             </h5>
             <span
-              class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-theme-accent/15 text-theme-accent border border-theme-accent/30"
+              class="px-2 py-0.5 rounded-none text-[11px] font-mono font-bold bg-theme-accent/15 text-theme-accent border border-theme-accent/30"
             >
               {{ activeFile.extension }}
             </span>
@@ -237,7 +237,7 @@ const clearCurrentFile = () => {
             <span>·</span>
             <span>已读取: {{ activeFile.charCount }} 字</span>
             <span>·</span>
-            <span class="inline-flex items-center gap-0.5 text-theme-success font-bold">
+            <span class="inline-flex items-center gap-0.5 text-ok font-bold">
               <CheckCircle2 class="w-3 h-3" />
               <span>解析就绪</span>
             </span>
@@ -248,7 +248,7 @@ const clearCurrentFile = () => {
       <div class="flex items-center gap-2 shrink-0 self-end sm:self-center">
         <button
           type="button"
-          class="px-3 py-1 rounded-full text-xs font-serif border border-theme-border hover:border-theme-accent text-theme-muted hover:text-theme-ink transition-colors flex items-center gap-1 cursor-pointer bg-theme-card shadow-2xs"
+          class="btn-dossier-secondary px-3 py-1"
           title="更换其他文件"
           @click="triggerSelectFile"
         >
@@ -258,7 +258,7 @@ const clearCurrentFile = () => {
 
         <button
           type="button"
-          class="px-2.5 py-1 rounded-full text-xs font-serif border border-theme-border hover:border-red-500/60 text-theme-muted hover:text-red-500 transition-colors flex items-center gap-1 cursor-pointer bg-theme-card shadow-2xs"
+          class="px-2.5 py-1 rounded-none text-xs font-serif border border-theme-border hover:border-bad text-theme-muted hover:text-bad transition-colors flex items-center gap-1 cursor-pointer bg-theme-card shadow-2xs"
           title="移除当前文件"
           @click="clearCurrentFile"
         >
@@ -271,13 +271,13 @@ const clearCurrentFile = () => {
     <!-- 错误反馈栏 -->
     <div
       v-if="parseError"
-      class="mt-2.5 p-3 rounded-xl border border-red-400/40 bg-red-500/10 text-red-600 dark:text-red-400 text-xs flex items-center gap-2 font-serif"
+      class="mt-2.5 p-3 rounded-none border border-bad/40 bg-bad-bg text-bad text-xs flex items-center gap-2 font-serif"
     >
       <AlertCircle class="w-4 h-4 shrink-0" />
       <span class="flex-1">{{ parseError }}</span>
       <button
         type="button"
-        class="text-red-400 hover:text-red-600 cursor-pointer"
+        class="text-bad hover:opacity-75 cursor-pointer"
         @click="parseError = null"
       >
         <X class="w-3.5 h-3.5" />

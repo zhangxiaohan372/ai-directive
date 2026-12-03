@@ -94,7 +94,7 @@ const handleSelect = (node: KnowledgeNode) => {
           <div class="flex items-center gap-1.5 shrink-0">
             <span
               v-if="node.id === activeNodeId"
-              class="px-2 py-0.5 rounded-none text-[10px] font-serif font-bold bg-theme-accent text-white"
+              class="px-2 py-0.5 rounded-none text-[11px] font-serif font-bold bg-theme-accent text-theme-on-accent"
             >
               当前考点
             </span>

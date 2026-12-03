@@ -54,10 +54,10 @@ const handleClose = () => {
 
 const badgeText = computed(() => {
   return props.type === 'clue'
-    ? '现场物证浮现'
+    ? '讲义出处锚定'
     : props.type === 'hint'
-    ? '推演灵感启示'
-    : '案情旁白演进';
+    ? '考点研读提示'
+    : '研习动态提示';
 });
 </script>
 
@@ -72,11 +72,11 @@ const badgeText = computed(() => {
   >
     <div
       v-if="visible && message"
-      class="fixed top-3 left-1/2 -translate-x-1/2 z-50 max-w-xl w-[92%] sm:w-auto px-4 py-2.5 rounded-full backdrop-blur-md border shadow-lg flex items-center space-x-3 font-serif select-none panel-dossier-card border-theme-border text-theme-ink"
+      class="fixed top-4 left-1/2 -translate-x-1/2 z-50 max-w-xl w-[92%] sm:w-auto px-4 py-2.5 rounded-none backdrop-blur-md border border-theme-border border-l-3 border-l-theme-accent shadow-lg flex items-center gap-3 font-serif select-none bg-theme-card/95 text-theme-ink"
     >
-      <div class="flex items-center space-x-1.5 shrink-0">
-        <Sparkles class="w-3.5 h-3.5 text-theme-accent animate-pulse" />
-        <span class="text-[10px] font-mono tracking-wider text-theme-accent uppercase">
+      <div class="flex items-center gap-1.5 shrink-0">
+        <Sparkles class="w-3.5 h-3.5 text-theme-accent" />
+        <span class="text-xs font-serif font-bold tracking-wider text-theme-accent">
           {{ badgeText }}
         </span>
       </div>
@@ -88,7 +88,7 @@ const badgeText = computed(() => {
       <button
         type="button"
         @click="handleClose"
-        class="text-theme-muted hover:text-theme-ink p-0.5 rounded-full transition cursor-pointer"
+        class="text-theme-muted hover:text-theme-ink p-0.5 rounded-none transition cursor-pointer"
         title="关闭提示"
       >
         <X class="w-3.5 h-3.5" />

@@ -57,15 +57,10 @@ const kraftPaperStyle = computed(() => ({
       :style="kraftPaperStyle"
     />
 
-    <!-- Layer 3: 聚光暗角与书台专注光晕 (极度柔和，突出主体书案) -->
+    <!-- Layer 3: 聚光暗角与书台专注光晕 (纯 CSS 变量驱动，突出主体书案) -->
     <div
       v-if="spotlight"
-      class="absolute inset-0 pointer-events-none"
-      :class="[
-        isDark
-          ? 'bg-radial from-amber-950/10 via-stone-950/20 to-stone-950/50'
-          : 'bg-radial from-amber-50/20 via-transparent to-stone-200/20'
-      ]"
+      class="dossier-spotlight absolute inset-0 pointer-events-none"
     />
 
     <!-- Layer 4: 内容插槽 -->
@@ -77,4 +72,8 @@ const kraftPaperStyle = computed(() => ({
 
 <style scoped>
 @reference "../../index.css";
+
+.dossier-spotlight {
+  background: var(--spotlight-grad);
+}
 </style>

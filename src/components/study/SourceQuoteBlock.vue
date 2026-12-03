@@ -29,7 +29,7 @@ const handleLocate = () => {
 
 <template>
   <div
-    class="relative rounded-lg p-3 sm:p-3.5 my-3 border border-theme-border-strong bg-theme-card-subtle/80 transition-all cursor-pointer group hover:border-theme-accent shadow-xs"
+    class="relative rounded-none p-3 sm:p-3.5 my-3 border border-theme-border-strong bg-theme-card-subtle/80 transition-all cursor-pointer group hover:border-theme-accent shadow-xs"
     @click="handleLocate"
     title="点击快速在左页高亮并定位原文出处"
   >

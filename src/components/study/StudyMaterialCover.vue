@@ -29,8 +29,8 @@ const themeInfo = computed(() => {
         shortTitle: '高等数学',
         discipline: '数学分析与微积分',
         badge: '数学',
-        badgeClass: 'bg-[#F3E5CF] text-[#844C1D] dark:bg-[#3D2C1C] dark:text-[#E4B07B]',
-        coverClass: 'bg-[#FAF6EC] text-[#281E17] dark:bg-[#1E1712] dark:text-[#F7F2EB]',
+        coverVariant: 'cover-math',
+        badgeVariant: 'badge-warm',
       };
     case 'cs':
       return {
@@ -38,9 +38,8 @@ const themeInfo = computed(() => {
         shortTitle: '操作系统',
         discipline: '计算机体系与内核',
         badge: '计算机',
-        badgeClass: 'bg-[#D6E0EC] text-[#294260] dark:bg-[#1E2B3C] dark:text-[#90B5DF]',
-        // 依照高保真原型，操作系统采用典雅深青石内核蓝精装硬壳
-        coverClass: 'bg-[#2E3B4E] text-[#F4F6F9] dark:bg-[#17202B] dark:text-[#E8EEF5]',
+        coverVariant: 'cover-cs',
+        badgeVariant: 'badge-indigo',
       };
     case 'network':
       return {
@@ -48,8 +47,8 @@ const themeInfo = computed(() => {
         shortTitle: '计算机网络',
         discipline: '通信体系与协议',
         badge: '计算机',
-        badgeClass: 'bg-[#DCE6F2] text-[#214972] dark:bg-[#1A2A3D] dark:text-[#8CB8E8]',
-        coverClass: 'bg-[#F2F6FA] text-[#1F2E40] dark:bg-[#141E28] dark:text-[#EAF1F8]',
+        coverVariant: 'cover-network',
+        badgeVariant: 'badge-indigo',
       };
     case 'linear-algebra':
       return {
@@ -57,8 +56,8 @@ const themeInfo = computed(() => {
         shortTitle: '线性代数',
         discipline: '矩阵理论与几何变换',
         badge: '数学',
-        badgeClass: 'bg-[#F3E5CF] text-[#844C1D] dark:bg-[#3D2C1C] dark:text-[#E4B07B]',
-        coverClass: 'bg-[#FAF6EE] text-[#281E17] dark:bg-[#1E1712] dark:text-[#F7F2EB]',
+        coverVariant: 'cover-linalg',
+        badgeVariant: 'badge-warm',
       };
     case 'econ':
     default:
@@ -67,8 +66,8 @@ const themeInfo = computed(() => {
         shortTitle: '微观经济',
         discipline: '市场结构与博弈论',
         badge: '经济',
-        badgeClass: 'bg-[#EAE4D8] text-[#5C4A3A] dark:bg-[#2C241E] dark:text-[#CBBBB0]',
-        coverClass: 'bg-[#FAF6F0] text-[#281E17] dark:bg-[#1C1611] dark:text-[#F7F2EB]',
+        coverVariant: 'cover-econ',
+        badgeVariant: 'badge-neutral',
       };
   }
 });
@@ -80,16 +79,16 @@ const themeInfo = computed(() => {
        ══════════════════════════════════════════════════════════════ -->
   <div
     v-if="variant === 'book3d'"
-    class="book3d-wrapper relative w-full aspect-[3/4.2] rounded-none transition-all duration-300 select-none flex flex-col justify-between p-3.5 group cursor-pointer overflow-hidden border border-black/10 dark:border-white/10"
-    :class="[themeInfo.coverClass]"
+    class="book3d-wrapper relative w-full aspect-[3/4.2] rounded-none transition-all duration-300 select-none flex flex-col justify-between p-3.5 group cursor-pointer overflow-hidden border border-theme-border/80"
+    :class="themeInfo.coverVariant"
   >
     <!-- 左侧立体书脊厚度压痕 (Spine Gutter) -->
-    <div class="absolute left-0 top-0 bottom-0 w-2.5 bg-gradient-to-r from-black/15 via-black/5 to-transparent pointer-events-none z-10" />
-    <div class="absolute left-2.5 top-0 bottom-0 w-[1px] bg-black/10 dark:bg-white/10 pointer-events-none z-10" />
+    <div class="absolute left-0 top-0 bottom-0 w-2.5 bg-linear-to-r from-black/15 via-black/5 to-transparent pointer-events-none z-10" />
+    <div class="absolute left-2.5 top-0 bottom-0 w-px bg-black/10 dark:bg-white/10 pointer-events-none z-10" />
 
-    <!-- 顶部：学科分类徽章（单色温润小药丸） -->
+    <!-- 顶部：学科分类徽章 -->
     <div class="flex items-center justify-start pl-1 relative z-10">
-      <span class="text-[10px] font-serif font-medium px-2 py-0.5 rounded-none tracking-wider" :class="themeInfo.badgeClass">
+      <span class="cover-badge text-[11px] font-serif font-medium px-2 py-0.5 rounded-none tracking-wider" :class="themeInfo.badgeVariant">
         {{ themeInfo.badge }}
       </span>
     </div>
@@ -130,8 +129,8 @@ const themeInfo = computed(() => {
           <rect x="10" y="8" width="40" height="7" rx="1" class="opacity-80" />
           <rect x="10" y="17" width="40" height="7" rx="1" class="opacity-60" />
           <rect x="10" y="26" width="40" height="7" rx="1" class="opacity-40" />
-          <line x1="20" y1="15" x2="20" y2="17" class="text-amber-400 stroke-current" />
-          <line x1="40" y1="24" x2="40" y2="26" class="text-amber-400 stroke-current" />
+          <line x1="20" y1="15" x2="20" y2="17" class="text-warn stroke-current" />
+          <line x1="40" y1="24" x2="40" y2="26" class="text-warn stroke-current" />
         </svg>
 
         <!-- 经济学：供给需求均衡曲线 -->
@@ -153,18 +152,10 @@ const themeInfo = computed(() => {
        ══════════════════════════════════════════════════════════════ -->
   <div
     v-else
-    class="relative h-40 w-full overflow-hidden select-none border-b border-theme-border/60 font-serif flex flex-col justify-between p-4 transition-colors duration-200 rounded-none"
-    :class="[
-      isDark
-        ? 'bg-[#18120D] text-[#F7F2EB]'
-        : 'bg-[#F9F5EC] text-[#281E17]'
-    ]"
+    class="relative h-40 w-full overflow-hidden select-none border-b border-theme-border/60 font-serif flex flex-col justify-between p-4 transition-colors duration-200 rounded-none bg-theme-card-subtle text-theme-ink"
   >
     <!-- 左侧极细装订压线 (Subtle Book Spine Line) -->
-    <div
-      class="absolute left-2.5 top-0 bottom-0 w-[1px] opacity-30"
-      :class="isDark ? 'bg-[#D4A244]' : 'bg-[#8F2414]'"
-    />
+    <div class="absolute left-2.5 top-0 bottom-0 w-px bg-theme-accent/40" />
 
     <!-- 顶部极简信息行：文献档号与完成度 -->
     <div class="flex items-center justify-between pl-3 text-xs">
@@ -173,8 +164,8 @@ const themeInfo = computed(() => {
       </span>
 
       <span
-        class="font-mono text-[11px] px-1.5 py-0.5 border rounded-none"
-        :class="masteryRate >= 80 ? 'border-emerald-600/40 text-emerald-600 dark:text-emerald-400' : 'border-amber-600/40 text-amber-700 dark:text-amber-400'"
+        class="font-mono text-[11px] px-1.5 py-0.5 border rounded-none font-semibold"
+        :class="masteryRate >= 80 ? 'border-ok/40 bg-ok-bg/70 text-ok' : 'border-warn/40 bg-warn-bg/70 text-warn'"
       >
         掌握 {{ masteryRate }}%
       </span>
@@ -183,17 +174,14 @@ const themeInfo = computed(() => {
     <!-- 讲义核心学科名与标识徽记 -->
     <div class="my-auto pl-3 pr-2 flex items-center justify-between">
       <div>
-        <div class="text-[10px] font-mono opacity-60 uppercase tracking-widest mb-0.5">
+        <div class="text-[11px] font-sans text-theme-muted tracking-wide mb-0.5">
           {{ themeInfo.discipline }}
         </div>
-        <h3
-          class="font-serif font-black text-base tracking-wider"
-          :class="isDark ? 'text-[#FAF6F0]' : 'text-[#201811]'"
-        >
+        <h3 class="font-serif font-black text-base tracking-wider text-theme-ink">
           {{ themeInfo.shortTitle }}
         </h3>
       </div>
-      <div class="px-2 py-0.5 rounded-none text-[10px] font-serif font-bold" :class="themeInfo.badgeClass">
+      <div class="cover-badge px-2 py-0.5 rounded-none text-[11px] font-serif font-bold" :class="themeInfo.badgeVariant">
         {{ themeInfo.badge }}
       </div>
     </div>
@@ -201,12 +189,79 @@ const themeInfo = computed(() => {
     <!-- 底部学科分类与页标 -->
     <div class="flex items-center justify-between pl-3 pt-2 border-t border-theme-border/40 text-[11px] text-theme-muted">
       <span>文献档案 · {{ serialCode }}</span>
-      <span class="font-mono text-[10px]">P. 01-24</span>
+      <span class="font-mono text-[11px]">P. 01-24</span>
     </div>
   </div>
 </template>
 
 <style scoped>
+@reference "../../index.css";
+
+/* 3D 典籍布面封面色系（与全站暖宣纸/深胡桃木体系和谐统一） */
+.cover-math,
+.cover-linalg {
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+.cover-network {
+  background-color: #EFECE6;
+  color: #24303C;
+}
+
+:global([data-theme="dark"]) .cover-network,
+:global(.dark) .cover-network {
+  background-color: #1A2128;
+  color: #E8EEF2;
+}
+
+.cover-cs {
+  background-color: #2C3644;
+  color: #F4EFE6;
+}
+
+:global([data-theme="dark"]) .cover-cs,
+:global(.dark) .cover-cs {
+  background-color: #1A222C;
+  color: #EAE4D8;
+}
+
+.cover-econ {
+  background-color: var(--bg-card-subtle);
+  color: var(--text-primary);
+}
+
+.badge-warm {
+  background-color: var(--brand-soft);
+  color: var(--color-accent);
+  border: 1px solid var(--border-subtle);
+}
+
+.badge-indigo {
+  background-color: rgba(43, 92, 138, 0.14);
+  color: var(--focus);
+  border: 1px solid rgba(43, 92, 138, 0.28);
+}
+
+:global([data-theme="dark"]) .badge-indigo,
+:global(.dark) .badge-indigo {
+  background-color: rgba(127, 176, 224, 0.16);
+  color: var(--focus);
+  border: 1px solid rgba(127, 176, 224, 0.30);
+}
+
+.cover-cs .badge-indigo {
+  background-color: rgba(244, 239, 230, 0.14);
+  color: #F4EFE6;
+  border-color: rgba(244, 239, 230, 0.25);
+}
+
+.badge-neutral {
+  background-color: var(--bg-card-subtle);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-subtle);
+}
+
 /* 3D 实体立图书本投影与物理侧纸叠加 (Physical Book Depth) */
 .book3d-wrapper {
   box-shadow:

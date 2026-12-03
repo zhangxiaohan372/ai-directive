@@ -394,7 +394,7 @@ const handleScrollToMaterials = () => {
                 </div>
                 <button
                   type="submit"
-                  class="px-4 py-2 rounded-none bg-theme-accent hover:bg-theme-accent-hover text-white text-xs font-serif font-bold flex items-center gap-1.5 cursor-pointer transition-colors shadow-xs shrink-0"
+                  class="btn-dossier-primary px-4 py-2 shrink-0"
                 >
                   <span>开始研读</span>
                   <ArrowRight class="w-3.5 h-3.5" />
@@ -416,8 +416,7 @@ const handleScrollToMaterials = () => {
                 </span>
                 <!-- 墨简小方印 -->
                 <div
-                  class="mt-2.5 w-6 h-6 rounded-none border flex items-center justify-center font-serif text-[11px] font-black shadow-xs"
-                  :class="isDark ? 'border-[#D4A244]/80 bg-[#D4A244]/15 text-[#D4A244]' : 'border-[#8F2414]/80 bg-[#8F2414]/10 text-[#8F2414]'"
+                  class="mt-2.5 w-6 h-6 rounded-none border border-theme-accent/80 bg-theme-accent/15 text-theme-accent flex items-center justify-center font-serif text-[11px] font-black shadow-xs"
                 >
                   墨
                 </div>
@@ -430,7 +429,7 @@ const handleScrollToMaterials = () => {
                   alt="研学书案"
                   class="w-full h-full object-cover object-center filter saturate-85 brightness-95 dark:brightness-80"
                 />
-                <div class="absolute inset-0 bg-gradient-to-l from-transparent via-transparent to-theme-card/60 pointer-events-none" />
+                <div class="absolute inset-0 bg-linear-to-l from-transparent via-transparent to-theme-card/60 pointer-events-none" />
               </div>
             </div>
           </div>
@@ -449,12 +448,12 @@ const handleScrollToMaterials = () => {
       <section class="w-full">
         <div class="w-full sm:h-[72px] rounded-none border border-theme-border/80 bg-theme-card p-3.5 sm:px-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
           <div class="flex items-center gap-3.5 min-w-0">
-            <div class="w-10 h-10 rounded-none bg-brand/10 border border-brand/20 flex items-center justify-center shrink-0 text-brand">
+            <div class="w-10 h-10 rounded-none bg-theme-accent/12 border border-theme-accent/25 flex items-center justify-center shrink-0 text-theme-accent">
               <BookOpen class="w-5 h-5" />
             </div>
             <div class="min-w-0 text-left">
               <div class="flex items-center gap-2 mb-0.5">
-                <span class="px-1.5 py-0.5 rounded-none text-xs font-sans font-bold bg-brand text-white">继续研读</span>
+                <span class="px-1.5 py-0.5 rounded-none text-xs font-sans font-bold bg-theme-accent text-theme-on-accent">继续研读</span>
                 <span class="text-xs sm:text-sm font-serif font-bold text-text-1 truncate">《高等数学 · 极限理论与连续性精解》</span>
               </div>
               <p class="text-xs text-text-2 font-sans truncate">
@@ -466,7 +465,7 @@ const handleScrollToMaterials = () => {
           <button
             type="button"
             @click="sound.playStampThud(); emit('startSinglePlayer');"
-            class="px-5 py-2.5 rounded-none bg-brand hover:brightness-110 text-white text-xs font-serif font-bold flex items-center gap-1.5 cursor-pointer transition-all shadow-xs shrink-0 active:scale-98"
+            class="btn-dossier-primary px-5 py-2.5 shrink-0"
           >
             <span>继续研读</span>
             <ArrowRight class="w-3.5 h-3.5" />
@@ -553,7 +552,7 @@ const handleScrollToMaterials = () => {
                       <div class="relative w-full transition-all duration-300 group-hover:-translate-y-2 group-hover:drop-shadow-md">
                         <span
                           v-if="book.id === 'math_calculus'"
-                          class="absolute -top-1.5 -left-1 px-1.5 py-0.5 rounded-none bg-brand text-white text-[10px] font-sans font-bold shadow-xs z-20 pointer-events-none"
+                          class="absolute -top-1.5 -left-1 px-1.5 py-0.5 rounded-none bg-theme-accent text-theme-on-accent text-[11px] font-sans font-bold shadow-xs z-20 pointer-events-none"
                         >
                           热门
                         </span>
@@ -569,7 +568,7 @@ const handleScrollToMaterials = () => {
                   </div>
 
                   <!-- 实木书架层板 (Physical Wood Shelf Plank) -->
-                  <div class="w-full h-2.5 rounded-none bg-gradient-to-b from-[#E7D7C1] via-[#D9C4A8] to-[#C3AA8C] dark:from-[#35251A] dark:via-[#2A1D14] dark:to-[#1D140D] border-t border-[#FFF8EE]/90 dark:border-[#523C2B]/80 shadow-[0_4px_8px_rgba(40,20,10,0.12)] dark:shadow-[0_4px_12px_rgba(0,0,0,0.7)] relative mb-3">
+                  <div class="dossier-shelf-plank w-full h-2.5 rounded-none relative mb-3">
                     <div class="absolute inset-x-0 bottom-0 h-[1.5px] bg-black/15 dark:bg-black/50" />
                   </div>
 
@@ -591,8 +590,8 @@ const handleScrollToMaterials = () => {
                           <span>{{ book.views }}</span>
                         </span>
 
-                        <span class="flex items-center gap-0.5 text-amber-600 dark:text-amber-400 font-bold">
-                          <Star class="w-3 h-3 fill-amber-500/30" />
+                        <span class="flex items-center gap-0.5 text-warn font-bold">
+                          <Star class="w-3 h-3 fill-warn/30" />
                           <span>{{ book.rating }}</span>
                         </span>
                       </div>
@@ -810,18 +809,18 @@ const handleScrollToMaterials = () => {
                ══════════════════════════════════════════════════════════ -->
           <div
             @click="showProductClosedLoopModal = true; sound.playPaperRustle();"
-            class="lg:col-span-4 group p-4 sm:p-5 rounded-none border border-theme-border/80 bg-gradient-to-br from-[#3D2316] via-[#2D1A10] to-[#1C1009] text-[#F3EADA] shadow-xs relative overflow-hidden cursor-pointer hover:shadow-md transition-all select-none text-left flex items-center justify-between"
+            class="lg:col-span-4 dossier-promo-card group p-4 sm:p-5 rounded-none border border-theme-border-strong/60 shadow-xs relative overflow-hidden cursor-pointer hover:shadow-md transition-all select-none text-left flex items-center justify-between"
           >
             <div class="relative z-10 space-y-1 max-w-[70%]">
-              <h4 class="font-serif font-bold text-xs sm:text-sm text-white flex items-center gap-1.5">
-                <Sparkles class="w-4 h-4 text-amber-300" />
+              <h4 class="font-serif font-bold text-xs sm:text-sm promo-title flex items-center gap-1.5">
+                <Sparkles class="w-4 h-4 promo-accent" />
                 <span>开启专属 AI 学习助手</span>
               </h4>
-              <p class="text-xs font-sans text-[#E0D2C2] leading-tight">
+              <p class="text-xs font-sans promo-muted leading-tight">
                 智能诊断 · 精准推荐 · 考点速测
               </p>
               <div class="pt-0.5">
-                <span class="inline-flex items-center gap-1 text-xs font-serif font-bold text-amber-200 group-hover:text-amber-100 group-hover:translate-x-0.5 transition-all">
+                <span class="inline-flex items-center gap-1 text-xs font-serif font-bold promo-accent group-hover:translate-x-0.5 transition-all">
                   <span>立即体验</span>
                   <ArrowRight class="w-3 h-3" />
                 </span>
@@ -830,7 +829,7 @@ const handleScrollToMaterials = () => {
 
             <!-- 背景书本线框微缩装饰 -->
             <div class="opacity-25 group-hover:opacity-40 transition-opacity pointer-events-none pr-1">
-              <BookOpen class="w-14 h-14 text-amber-200 stroke-1" />
+              <BookOpen class="w-14 h-14 promo-accent stroke-1" />
             </div>
           </div>
         </div>
@@ -859,7 +858,7 @@ const handleScrollToMaterials = () => {
                 type="button"
                 @click="selectedCategory = cat"
                 class="px-3 py-1 text-xs font-serif rounded-none transition-colors cursor-pointer border"
-                :class="selectedCategory === cat ? 'bg-brand text-white border-brand font-bold' : 'bg-theme-surface/70 text-text-2 border-theme-border/60 hover:text-text-1'"
+                :class="selectedCategory === cat ? 'bg-theme-accent text-theme-on-accent border-theme-accent font-bold' : 'bg-theme-surface/70 text-text-2 border-theme-border/60 hover:text-text-1'"
               >
                 {{ cat }}
               </button>
@@ -1028,7 +1027,7 @@ const handleScrollToMaterials = () => {
           <button
             type="button"
             @click="showProductClosedLoopModal = false; handleStartStudy(STUDY_MATERIALS_DATA[0])"
-            class="px-5 py-2 text-xs font-bold bg-theme-accent hover:bg-theme-accent-hover text-white rounded-none cursor-pointer transition-colors"
+            class="btn-dossier-primary px-5 py-2"
           >
             立即开卷体验闭环
           </button>
@@ -1036,14 +1035,14 @@ const handleScrollToMaterials = () => {
       </div>
     </div>
 
-    <!-- 7. 讲义研习弹窗 (克制微角) -->
+    <!-- 7. 讲义研习弹窗 (纯直角典籍风) -->
     <div
       v-if="selectedMaterialModal"
-      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+      class="dossier-modal-backdrop"
       @click.self="selectedMaterialModal = null"
     >
       <div
-        class="w-full max-w-md rounded-none border border-theme-border/80 bg-theme-card p-6 shadow-xl relative space-y-4 text-theme-ink"
+        class="dossier-modal-dialog max-w-md p-6 space-y-4"
       >
         <div class="flex items-center justify-between pb-2.5 border-b border-theme-border/60">
           <h3 class="font-bold text-sm text-theme-ink">
@@ -1083,7 +1082,7 @@ const handleScrollToMaterials = () => {
           <button
             type="button"
             @click="handleExploreInStudio(selectedMaterialModal)"
-            class="px-3.5 py-1.5 rounded-none border border-theme-border hover:border-theme-accent bg-theme-surface text-theme-secondary hover:text-theme-accent flex items-center gap-1.5 cursor-pointer transition-colors"
+            class="btn-dossier-secondary px-3.5 py-1.5"
           >
             <FileText class="w-3.5 h-3.5" />
             <span>考点解析工坊</span>
@@ -1092,7 +1091,7 @@ const handleScrollToMaterials = () => {
           <button
             type="button"
             @click="handleStartStudy(selectedMaterialModal)"
-            class="px-5 py-1.5 rounded-none font-bold bg-theme-accent hover:bg-theme-accent-hover text-white flex items-center gap-1.5 cursor-pointer transition-colors shadow-xs"
+            class="btn-dossier-primary px-5 py-1.5"
           >
             <BookOpen class="w-3.5 h-3.5" />
             <span>进入研读答题</span>
@@ -1106,12 +1105,24 @@ const handleScrollToMaterials = () => {
 <style scoped>
 @reference "../../index.css";
 
+.promo-title {
+  color: var(--promo-ink);
+}
+
+.promo-muted {
+  color: var(--promo-muted);
+}
+
+.promo-accent {
+  color: var(--promo-accent);
+}
+
 /* 抽印本卡片基础 */
 .case-card {
   border-radius: 0;
   border: 1px solid var(--border-subtle);
   background-color: var(--bg-card);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  box-shadow: var(--shadow-1);
   transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s ease;
   display: flex;
   flex-direction: column;
@@ -1120,13 +1131,8 @@ const handleScrollToMaterials = () => {
 
 .case-card:hover {
   transform: translateY(-3px);
-  border-color: var(--color-primary);
-  box-shadow: 0 10px 20px -5px rgba(0, 0, 0, 0.1);
-}
-
-:global([data-theme="dark"]) .case-card:hover,
-:global(.dark) .case-card:hover {
-  box-shadow: 0 12px 24px -5px rgba(0, 0, 0, 0.6);
+  border-color: var(--color-accent);
+  box-shadow: var(--shadow-2);
 }
 
 /* 竖排文字 */

@@ -1,20 +1,11 @@
 @import "tailwindcss";
 
 @theme {
-  --color-coral-50: #fff1f2;
-  --color-coral-100: #ffe4e6;
-  --color-coral-200: #fecdd3;
-  --color-coral-300: #fda4af;
-  --color-coral-400: #fb7185;
-  --color-coral-500: #e11d48;
-  --color-coral-600: #be123c;
-  --color-coral-700: #9f1239;
-  --color-coral-800: #881337;
-  --color-coral-900: #4c0519;
-
-  /* Color Semantics from Design Review */
+  /* Color Semantics from Design System */
   --color-brand: var(--brand);
+  --color-brand-hover: var(--color-accent-hover);
   --color-brand-soft: var(--brand-soft);
+  --color-on-brand: var(--on-accent);
   --color-ok: var(--ok);
   --color-ok-bg: var(--ok-bg);
   --color-ok-line: var(--ok-line);
@@ -28,7 +19,7 @@
   --color-text-2: var(--text-2);
   --color-text-3: var(--text-3);
 
-  /* Detective Design System Semantic Tokens */
+  /* DocuLearn Manuscript Design System Semantic Tokens */
   --color-theme-desk: var(--bg-desk);
   --color-theme-card: var(--bg-card);
   --color-theme-card-subtle: var(--bg-card-subtle);
@@ -40,6 +31,7 @@
   --color-theme-border-strong: var(--border-strong);
   --color-theme-accent: var(--color-accent);
   --color-theme-accent-hover: var(--color-accent-hover);
+  --color-theme-on-accent: var(--on-accent);
   --color-theme-success: var(--color-success);
   --color-theme-warning: var(--color-warning);
   --color-theme-highlight: var(--color-highlight);
@@ -60,23 +52,24 @@ body,
 }
 
 :root {
-  /* 品牌 */
-  --brand: #8f2314;
-  --brand-soft: #f3e3df;
+  /* 品牌：白昼朱红印泥 */
+  --brand: #8F2314;
+  --brand-soft: #F3E3DF;
+  --on-accent: #FAF6EE;
 
   /* 状态 */
-  --ok: #2f7d5b;        --ok-bg: #e6f2ec;   --ok-line: #a9d3bf;
-  --warn: #b7791f;      --warn-bg: #fbf0d9;
-  --bad: #c0392b;       --bad-bg: #fbe9e6;
-  --focus: #2b5c8a;     /* 选中、聚焦,避免和品牌红混用 */
+  --ok: #2F7D5B;        --ok-bg: #E6F2EC;   --ok-line: #A9D3BF;
+  --warn: #B7791F;      --warn-bg: #FBF0D9;
+  --bad: #C0392B;       --bad-bg: #FBE9E6;
+  --focus: #2B5C8A;     /* 选中、聚焦，避免和品牌色混用 */
 
   /* 文字最低对比度 */
-  --text-1: #2a1f1a;
-  --text-2: #5c4a40;    /* 次要信息,不再用更浅的灰 */
-  --text-3: #7a6a5e;    /* 仅限图注,字号 ≥12px */
+  --text-1: #2A1F1A;
+  --text-2: #5C4A40;    /* 次要信息，保持高对比度 */
+  --text-3: #7A6A5E;    /* 仅限图注、弱标签，字号 ≥12px */
 
   /* 统一阴影两档 */
-  --shadow-1: 0 1px 3px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-1: 0 1px 3px rgba(40, 20, 10, 0.06), 0 1px 2px rgba(40, 20, 10, 0.04);
   --shadow-2: 0 12px 28px -6px rgba(40, 20, 10, 0.12), 0 3px 8px rgba(40, 20, 10, 0.06);
 
   /* Light Manuscript (白昼手稿) */
@@ -89,7 +82,7 @@ body,
   --text-secondary: var(--text-2);
   --text-muted: var(--text-3);
   --border-subtle: rgba(139, 58, 43, 0.18);
-  --border-strong: rgba(139, 58, 43, 0.35);
+  --border-strong: rgba(139, 58, 43, 0.36);
   --color-accent: var(--brand);
   --color-accent-hover: #731B0D;
   --color-accent-bg: var(--brand-soft);
@@ -102,30 +95,47 @@ body,
   --color-highlight: rgba(235, 195, 75, 0.28);
   --color-highlight-border: #C89B3C;
 
-  /* Corkboard & Paper Tokens */
+  /* Physical Desk, Shelf, Ribbon & Spotlight Tokens */
   --bg-cork: #C8A27A;
   --cork-speck-1: rgba(140, 95, 60, 0.35);
   --cork-speck-2: rgba(90, 60, 35, 0.25);
   --paper-edge: #E0D3C1;
+  --shelf-top: #E7D7C1;
+  --shelf-mid: #D9C4A8;
+  --shelf-bot: #C3AA8C;
+  --shelf-highlight: rgba(255, 248, 238, 0.9);
+  --shelf-shadow: 0 4px 8px rgba(40, 20, 10, 0.12);
+  --book-ribbon-1: #781E10;
+  --book-ribbon-2: #8F2314;
+  --book-ribbon-3: #B23420;
+  --book-ribbon-4: #6B170B;
+  --spotlight-grad: radial-gradient(circle at center, rgba(255, 250, 240, 0.28) 0%, transparent 55%, rgba(160, 130, 95, 0.12) 100%);
+  --promo-bg: linear-gradient(135deg, #6E2115 0%, #52180F 55%, #3B110B 100%);
+  --promo-ink: #FAF4EA;
+  --promo-muted: #E6D4C3;
+  --promo-accent: #F4CE86;
 }
 
 .dark,
 [data-theme="dark"] {
-  /* 品牌 */
-  --brand: #e0654f;     --brand-soft: #3a211c;
+  /* 品牌：暗夜温润琥珀金（与边框、印章、书签全站统一） */
+  --brand: #D4A244;
+  --brand-soft: rgba(212, 162, 68, 0.16);
+  --on-accent: #1A1208;
+
   /* 状态 */
-  --ok: #6fcf9f;        --ok-bg: #1d3329;   --ok-line: #2f5a45;
-  --warn: #e6b455;      --warn-bg: #3a2e17;
-  --bad: #ef8272;       --bad-bg: #3a1f1b;
-  --focus: #7fb0e0;
+  --ok: #6FCF9F;        --ok-bg: #1D3329;   --ok-line: #2F5A45;
+  --warn: #E6B455;      --warn-bg: #3A2E17;
+  --bad: #EF8272;       --bad-bg: #3A1F1B;
+  --focus: #7FB0E0;
 
   /* 文字最低对比度 */
-  --text-1: #f5efe6;
-  --text-2: #cdbfa8;
-  --text-3: #9e8c78;
+  --text-1: #F5EFE6;
+  --text-2: #CDBFA8;
+  --text-3: #9E8C78;
 
   /* 统一阴影两档 */
-  --shadow-1: 0 1px 3px rgba(0, 0, 0, 0.4);
+  --shadow-1: 0 1px 3px rgba(0, 0, 0, 0.45);
   --shadow-2: 0 16px 36px -8px rgba(0, 0, 0, 0.8), 0 4px 10px rgba(0, 0, 0, 0.6);
 
   /* Dark Study (暗夜书斋 - 典雅深胡桃木与温润暗金) */
@@ -140,9 +150,9 @@ body,
   --border-subtle: rgba(212, 162, 68, 0.20);
   --border-strong: rgba(212, 162, 68, 0.45);
   --color-accent: var(--brand);
-  --color-accent-hover: #F07E69;
+  --color-accent-hover: #E6B95C;
   --color-accent-bg: var(--brand-soft);
-  --ring-accent: rgba(224, 101, 79, 0.45);
+  --ring-accent: rgba(212, 162, 68, 0.45);
   --shadow-dossier: var(--shadow-2);
 
   /* Academic Scholar Semantic Colors */
@@ -151,11 +161,25 @@ body,
   --color-highlight: rgba(212, 162, 68, 0.24);
   --color-highlight-border: #E8BE6B;
 
-  /* Corkboard & Paper Tokens */
+  /* Physical Desk, Shelf, Ribbon & Spotlight Tokens */
   --bg-cork: #231812;
   --cork-speck-1: rgba(55, 38, 26, 0.7);
   --cork-speck-2: rgba(15, 10, 6, 0.85);
   --paper-edge: #3A2B20;
+  --shelf-top: #35251A;
+  --shelf-mid: #2A1D14;
+  --shelf-bot: #1D140D;
+  --shelf-highlight: rgba(82, 60, 43, 0.8);
+  --shelf-shadow: 0 4px 12px rgba(0, 0, 0, 0.7);
+  --book-ribbon-1: #7D571B;
+  --book-ribbon-2: #B88528;
+  --book-ribbon-3: #D4A244;
+  --book-ribbon-4: #694410;
+  --spotlight-grad: radial-gradient(circle at center, rgba(120, 72, 24, 0.10) 0%, rgba(18, 12, 8, 0.25) 55%, rgba(10, 7, 5, 0.55) 100%);
+  --promo-bg: linear-gradient(135deg, #2D2115 0%, #231910 55%, #19120B 100%);
+  --promo-ink: #F5EFE6;
+  --promo-muted: #CDBFA8;
+  --promo-accent: #E6B95C;
 }
 
 /* Common Semantic Utility Classes */
@@ -608,4 +632,36 @@ body,
   padding-left: 32px;
   padding-right: 32px;
   width: 100%;
+}
+
+/* 4.9 全站统一语义化基础控件类 (Unified Manuscript Controls) */
+.btn-dossier-primary {
+  @apply inline-flex items-center justify-center gap-1.5 rounded-none bg-theme-accent hover:bg-theme-accent-hover text-theme-on-accent font-serif font-bold text-xs tracking-wide transition-all cursor-pointer shadow-xs active:scale-98 disabled:opacity-45 disabled:cursor-not-allowed;
+}
+
+.btn-dossier-secondary {
+  @apply inline-flex items-center justify-center gap-1.5 rounded-none border border-theme-border bg-theme-surface hover:border-theme-accent hover:bg-theme-card-subtle text-theme-secondary hover:text-theme-ink font-serif font-semibold text-xs transition-all cursor-pointer shadow-2xs active:scale-98 disabled:opacity-45 disabled:cursor-not-allowed;
+}
+
+.dossier-panel {
+  @apply rounded-none border border-theme-border/80 bg-theme-card shadow-xs;
+}
+
+.dossier-shelf-plank {
+  background: linear-gradient(to bottom, var(--shelf-top), var(--shelf-mid), var(--shelf-bot));
+  border-top: 1px solid var(--shelf-highlight);
+  box-shadow: var(--shelf-shadow);
+}
+
+.dossier-promo-card {
+  background: var(--promo-bg);
+  color: var(--promo-ink);
+}
+
+.dossier-modal-backdrop {
+  @apply fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs;
+}
+
+.dossier-modal-dialog {
+  @apply relative w-full rounded-none border border-theme-border bg-theme-card shadow-2xl text-theme-ink font-serif;
 }

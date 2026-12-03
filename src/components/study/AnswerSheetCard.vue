@@ -43,7 +43,7 @@ const handleItemClick = (index: number) => {
     <!-- Header (hidden when embedded in drawer) -->
     <div v-if="!hideHeader" class="flex items-center justify-between pb-2.5 border-b border-theme-border/60">
       <div class="flex items-center gap-2">
-        <div class="w-2 h-2 rounded-full bg-theme-accent" />
+        <div class="w-2 h-2 rounded-none rotate-45 bg-theme-accent" />
         <h4 class="font-bold text-xs sm:text-sm text-theme-ink tracking-wide">答题卡 · 进度索引</h4>
       </div>
       <div class="flex items-center gap-2 text-xs font-serif text-theme-muted">
@@ -123,7 +123,7 @@ const handleItemClick = (index: number) => {
         <!-- Marked Flag -->
         <span
           v-else-if="item.isMarked"
-          class="absolute -top-1 -right-1 w-2 h-2 rounded-none bg-amber-500"
+          class="absolute -top-1 -right-1 w-2 h-2 rounded-none bg-warn"
           title="标记疑难"
         />
       </button>

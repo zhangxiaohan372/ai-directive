@@ -460,10 +460,10 @@ onMounted(() => {
       <StudyBookChassis :isDark="isDark">
         <!-- 左页眉 -->
         <template #left-header>
-          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[3px] text-xs font-serif font-bold tracking-wide bg-brand/10 text-brand">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-none text-xs font-serif font-bold tracking-wide bg-theme-accent/12 text-theme-accent border border-theme-accent/25">
             第 1 章 函数与极限
           </span>
-          <span class="text-xs text-theme-muted font-mono tracking-widest">CHAPTER I</span>
+          <span class="text-xs text-theme-muted font-serif tracking-widest">第一卷</span>
         </template>
 
         <!-- 左页主体 -->
@@ -483,16 +483,16 @@ onMounted(() => {
             v-for="p in PARAGRAPHS"
             :key="p.index"
             :id="`doc-paragraph-${p.index}`"
-            class="book-paragraph-section transition-all duration-300 rounded-lg p-3 text-left"
+            class="book-paragraph-section transition-all duration-300 rounded-none p-3 text-left"
             :class="{
-              'is-highlighted border-l-2 border-brand/60 bg-brand-soft/20': questionSubmitted[currentQuestionIndex] && highlightedParagraph === p.index,
+              'is-highlighted border-l-2 border-brand/60 bg-brand-soft/30': questionSubmitted[currentQuestionIndex] && highlightedParagraph === p.index,
               'border-l-2 border-transparent': !(questionSubmitted[currentQuestionIndex] && highlightedParagraph === p.index)
             }"
           >
             <!-- 段落标题 -->
             <h3 class="font-serif font-bold text-xs sm:text-sm text-theme-ink mb-1.5 flex items-center justify-between">
               <span>{{ p.title }}</span>
-              <span class="text-xs font-mono text-theme-muted px-1.5 py-0.5 rounded-sm bg-theme-surface border border-theme-border/40">{{ p.tag }}</span>
+              <span class="text-xs font-mono text-theme-muted px-1.5 py-0.5 rounded-none bg-theme-surface border border-theme-border/40">{{ p.tag }}</span>
             </h3>
 
             <!-- 正文文本 (两端对齐，学术衬线体) -->
@@ -537,7 +537,7 @@ onMounted(() => {
               class="p-1 hover:text-brand transition-colors cursor-pointer"
               :title="isBookmarked[currentQuestion.id] ? '取消收藏' : '收藏本题'"
             >
-              <Star class="w-4 h-4" :class="{ 'fill-amber-500 text-amber-500': isBookmarked[currentQuestion.id] }" />
+              <Star class="w-4 h-4" :class="{ 'fill-warn text-warn': isBookmarked[currentQuestion.id] }" />
             </button>
           </div>
         </template>
@@ -595,8 +595,8 @@ onMounted(() => {
 
                 <!-- 右侧对错状态标识 (采用 Lucide 矢量图标，严格符合零 Emoji 规范) -->
                 <div v-if="questionSubmitted[currentQuestionIndex]" class="shrink-0 flex items-center pl-2">
-                  <Check v-if="optIdx === currentQuestion.correctOption" class="w-4 h-4 text-ok stroke-[2.5]" />
-                  <X v-else-if="userAnswers[currentQuestionIndex] === optIdx" class="w-4 h-4 text-bad stroke-[2.5]" />
+                  <Check v-if="optIdx === currentQuestion.correctOption" class="w-4 h-4 text-ok stroke-2" />
+                  <X v-else-if="userAnswers[currentQuestionIndex] === optIdx" class="w-4 h-4 text-bad stroke-2" />
                 </div>
               </button>
             </div>
@@ -616,8 +616,7 @@ onMounted(() => {
                 </div>
                 <!-- 56px 宽已掌握印章，右上角，旋转 -6deg，纯直角方印 -->
                 <div
-                  class="absolute top-2 right-2.5 w-[56px] h-[24px] flex items-center justify-center border-2 border-dashed border-ok text-ok bg-ok-bg/80 font-serif font-black text-[10px] tracking-wider rounded-none select-none shadow-xs"
-                  style="transform: rotate(-6deg);"
+                  class="absolute top-2 right-2.5 w-14 h-6 -rotate-6 flex items-center justify-center border-2 border-dashed border-ok text-ok bg-ok-bg/80 font-serif font-black text-[11px] tracking-wider rounded-none select-none shadow-xs"
                   title="考点已掌握"
                 >
                   已掌握
@@ -706,7 +705,7 @@ onMounted(() => {
                 v-if="masteredStatus[currentQuestionIndex]"
                 type="button"
                 @click="handleNextQuestionOrFinish"
-                class="px-5 py-2.5 rounded-none text-xs font-serif font-bold tracking-wide bg-brand hover:brightness-110 text-white flex items-center gap-2 cursor-pointer transition-all shadow-sm active:scale-98"
+                class="btn-dossier-primary px-5 py-2.5 gap-2"
               >
                 <span>{{ currentQuestionIndex < QUESTIONS.length - 1 ? '下一题' : '查看掌握度分析' }}</span>
                 <ArrowRight class="w-3.5 h-3.5" />
@@ -717,12 +716,7 @@ onMounted(() => {
                 v-else
                 type="button"
                 @click="handleSubmitCurrent"
-                class="px-5 py-2.5 rounded-none text-xs font-serif font-bold tracking-wide flex items-center gap-2 cursor-pointer transition-all shadow-sm active:scale-98"
-                :class="[
-                  isDark
-                    ? 'bg-[#D4A244] hover:bg-[#E8BE6B] text-[#120D09] shadow-amber-900/30 font-black'
-                    : 'bg-brand hover:brightness-110 text-white'
-                ]"
+                class="btn-dossier-primary px-5 py-2.5 gap-2"
               >
                 <RotateCcw v-if="questionSubmitted[currentQuestionIndex] && !masteredStatus[currentQuestionIndex]" class="w-3.5 h-3.5" />
                 <Send v-else class="w-3.5 h-3.5" />
@@ -763,11 +757,11 @@ onMounted(() => {
     <!-- 考点大纲树与答题卡抽屉弹层 -->
     <div
       v-if="isDrawerOpen"
-      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+      class="dossier-modal-backdrop"
       @click.self="isDrawerOpen = false"
     >
       <div
-        class="relative w-full max-w-lg rounded-none border border-theme-border bg-theme-card p-6 shadow-2xl space-y-4 text-theme-ink"
+        class="dossier-modal-dialog max-w-lg p-6 space-y-4"
       >
         <div class="flex items-center justify-between pb-3 border-b border-theme-border/60">
           <div class="flex items-center gap-4">
@@ -837,34 +831,24 @@ onMounted(() => {
 <style scoped>
 @reference "../../index.css";
 
-/* 学术朱砂印章 (Academic Seal Stamp) */
+/* 学术朱砂/古董金印章 (Academic Seal Stamp) */
 .academic-seal-stamp {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   padding: 3px 10px;
-  border: 2px solid #8F2414;
-  outline: 1px dashed #8F2414;
+  border: 2px solid var(--color-accent);
+  outline: 1px dashed var(--color-accent);
   outline-offset: -4px;
-  color: #8F2414;
+  color: var(--color-accent);
   font-family: serif;
   font-size: 11px;
   font-weight: 900;
   letter-spacing: 0.15em;
   border-radius: 0;
   transform: rotate(-3deg);
-  background-color: rgba(143, 36, 20, 0.04);
-  box-shadow: inset 0 0 4px rgba(143, 36, 20, 0.15);
+  background-color: var(--brand-soft);
   user-select: none;
-}
-
-:global([data-theme="dark"]) .academic-seal-stamp,
-:global(.dark) .academic-seal-stamp {
-  border-color: #D4A244;
-  outline-color: #D4A244;
-  color: #D4A244;
-  background-color: rgba(212, 162, 68, 0.08);
-  box-shadow: inset 0 0 6px rgba(212, 162, 68, 0.2);
 }
 
 /* 书本右侧切口索引标签 (真实物理书切边) */
@@ -884,7 +868,7 @@ onMounted(() => {
   border: 1px solid var(--border-strong);
   border-left: none;
   border-radius: 0;
-  font-size: 10px;
+  font-size: 11px;
   font-family: serif;
   font-weight: 700;
   color: var(--text-muted);
@@ -903,7 +887,7 @@ onMounted(() => {
 
 .book-fore-edge-tab.is-active {
   background-color: var(--color-accent);
-  color: #FFFFFF;
+  color: var(--on-accent);
   transform: translateX(4px);
   box-shadow: 3px 3px 6px rgba(0, 0, 0, 0.2);
 }

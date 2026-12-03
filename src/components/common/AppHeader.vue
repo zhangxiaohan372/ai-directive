@@ -83,7 +83,7 @@ const handleToggleAudio = () => {
         title="墨简研习 · 返回资料库大厅"
       >
         <div
-          class="w-8 h-8 sm:w-9 sm:h-9 rounded-none border border-theme-accent/30 bg-theme-accent/10 text-theme-accent flex items-center justify-center shadow-xs shrink-0 font-serif font-black text-sm group-hover:bg-theme-accent group-hover:text-white transition-colors"
+          class="w-8 h-8 sm:w-9 sm:h-9 rounded-none border border-theme-accent/30 bg-theme-accent/10 text-theme-accent flex items-center justify-center shadow-xs shrink-0 font-serif font-black text-sm group-hover:bg-theme-accent group-hover:text-theme-on-accent transition-colors"
         >
           <BookOpen class="w-4 h-4" />
         </div>
@@ -96,7 +96,7 @@ const handleToggleAudio = () => {
               · DocuLearn
             </span>
           </div>
-          <span class="text-[9px] font-serif tracking-widest text-theme-muted mt-0.5 block">
+          <span class="text-[11px] font-serif tracking-widest text-theme-muted mt-0.5 block">
             研读 · 逐解 · 掌握 · 追溯
           </span>
         </div>
@@ -184,7 +184,7 @@ const handleToggleAudio = () => {
         <span class="hidden xl:inline font-serif font-bold text-[11px]">模拟凭证过期</span>
       </button>
 
-      <!-- User Profile Avatar Stamp (Red Cinnabar Square Seal) -->
+      <!-- User Profile Avatar Stamp (Unified Brand Seal) -->
       <button
         type="button"
         @click="openLogin"
@@ -192,7 +192,7 @@ const handleToggleAudio = () => {
         :title="`当前研学身份：${currentUser?.name || '研读学员'} - 点击切换或验证`"
       >
         <div
-          class="w-6 h-6 rounded-none bg-[#8F2414] text-white flex items-center justify-center text-xs shrink-0 font-serif font-bold shadow-xs"
+          class="w-6 h-6 rounded-none bg-theme-accent text-theme-on-accent flex items-center justify-center text-xs shrink-0 font-serif font-bold shadow-xs"
         >
           {{ currentUser?.initials || '张' }}
         </div>
@@ -210,7 +210,7 @@ const handleToggleAudio = () => {
 }
 
 .portal-theme-switch-btn.is-active {
-  @apply bg-theme-accent text-white shadow-xs;
+  @apply bg-theme-accent text-theme-on-accent shadow-xs;
 }
 
 .portal-sim-btn {

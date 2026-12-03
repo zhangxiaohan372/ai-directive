@@ -93,10 +93,10 @@ withDefaults(defineProps<Props>(), {
 :global(.dark) .book-board {
   box-shadow:
     0 1px 1px rgba(0, 0, 0, 0.5),
-    4px 0 0 -1px #15100B,
-    5px 0 0 -1px rgba(212, 162, 68, 0.15),
-    8px 0 0 -2px #100C08,
-    9px 0 0 -2px rgba(212, 162, 68, 0.1),
+    4px 0 0 -1px var(--bg-card-subtle),
+    5px 0 0 -1px var(--border-subtle),
+    8px 0 0 -2px var(--bg-desk),
+    9px 0 0 -2px var(--border-subtle),
     0 25px 50px -12px rgba(0, 0, 0, 0.9);
 }
 
@@ -108,7 +108,14 @@ withDefaults(defineProps<Props>(), {
   transform: translateX(-50%);
   width: 16px;
   height: 58px;
-  background: linear-gradient(to right, #781E10, #8F2414, #B23420, #8F2414, #6B170B);
+  background: linear-gradient(
+    to right,
+    var(--book-ribbon-1),
+    var(--book-ribbon-2),
+    var(--book-ribbon-3),
+    var(--book-ribbon-2),
+    var(--book-ribbon-4)
+  );
   box-shadow: 1px 3px 6px rgba(0, 0, 0, 0.35);
   z-index: 25;
   clip-path: polygon(0 0, 100% 0, 100% 86%, 50% 100%, 0 86%);
@@ -116,7 +123,6 @@ withDefaults(defineProps<Props>(), {
 
 :global([data-theme="dark"]) .book-ribbon-bookmark,
 :global(.dark) .book-ribbon-bookmark {
-  background: linear-gradient(to right, #7D571B, #B88528, #D4A244, #B88528, #694410);
   box-shadow: 1px 3px 6px rgba(0, 0, 0, 0.7);
 }
 

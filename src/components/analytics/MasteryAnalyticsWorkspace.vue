@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
+import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue';
 import { useRouter } from 'vue-router';
 import * as echarts from 'echarts';
 import {
@@ -126,14 +126,21 @@ const TIME_RANGES = ['最近 7 天', '最近 30 天', '本学期', '全部历史
 // 专属复习计划弹窗
 const showPlanModal = ref(false);
 
+const readThemeToken = (varName: string, fallback: string): string => {
+  if (typeof window === 'undefined') return fallback;
+  const val = getComputedStyle(document.documentElement).getPropertyValue(varName).trim();
+  return val || fallback;
+};
+
 const initOrUpdateCharts = () => {
-  const textColor = isDark.value ? '#F5EFE6' : '#281E17';
-  const mutedColor = isDark.value ? '#A6927D' : '#8E7B6C';
-  const splitLineColor = isDark.value ? 'rgba(212, 162, 68, 0.16)' : 'rgba(143, 36, 20, 0.12)';
-  const accentColor = isDark.value ? '#e0654f' : '#8f2314';
-  const okColor = isDark.value ? '#6fcf9f' : '#2f7d5b';
-  const warnColor = isDark.value ? '#e6b455' : '#b7791f';
-  const badColor = isDark.value ? '#ef8272' : '#c0392b';
+  const textColor = readThemeToken('--text-primary', isDark.value ? '#F5EFE6' : '#2A1F1A');
+  const mutedColor = readThemeToken('--text-muted', isDark.value ? '#9E8C78' : '#7A6A5E');
+  const cardBgColor = readThemeToken('--bg-card', isDark.value ? '#201812' : '#FAF6EE');
+  const splitLineColor = readThemeToken('--border-subtle', isDark.value ? 'rgba(212, 162, 68, 0.20)' : 'rgba(139, 58, 43, 0.18)');
+  const accentColor = readThemeToken('--color-accent', isDark.value ? '#D4A244' : '#8F2314');
+  const okColor = readThemeToken('--ok', isDark.value ? '#6FCF9F' : '#2F7D5B');
+  const warnColor = readThemeToken('--warn', isDark.value ? '#E6B455' : '#B7791F');
+  const badColor = readThemeToken('--bad', isDark.value ? '#EF8272' : '#C0392B');
 
   const getBarColor = (val: number) => {
     if (val >= 80) return okColor;
@@ -151,7 +158,7 @@ const initOrUpdateCharts = () => {
       tooltip: {
         trigger: 'axis',
         axisPointer: { type: 'shadow' },
-        backgroundColor: isDark.value ? '#201812' : '#FAF6EE',
+        backgroundColor: cardBgColor,
         borderColor: accentColor,
         borderWidth: 1,
         padding: [8, 12],
@@ -293,7 +300,7 @@ const initOrUpdateCharts = () => {
     const radarOption: echarts.EChartsOption = {
       backgroundColor: 'transparent',
       tooltip: {
-        backgroundColor: isDark.value ? '#201812' : '#FAF6EE',
+        backgroundColor: cardBgColor,
         borderColor: accentColor,
         borderWidth: 1,
         textStyle: { color: textColor, fontFamily: 'serif', fontSize: 12 },
@@ -377,7 +384,8 @@ onUnmounted(() => {
   radarChartInstance = null;
 });
 
-watch(isDark, () => {
+watch(isDark, async () => {
+  await nextTick();
   barChartInstance?.dispose();
   radarChartInstance?.dispose();
   barChartInstance = null;
@@ -407,8 +415,7 @@ const openPlanModal = () => {
       <div class="relative flex-1 h-[72px] rounded-none border border-theme-border/80 bg-theme-card px-5 flex items-center justify-between shadow-xs overflow-hidden">
         <div class="flex items-center gap-3 relative z-10 min-w-0">
           <div
-            class="w-10 h-10 rounded-none flex items-center justify-center shrink-0 shadow-xs"
-            :class="isDark ? 'bg-[#D4A244] text-[#120D09]' : 'bg-brand text-white'"
+            class="w-10 h-10 rounded-none bg-theme-accent text-theme-on-accent flex items-center justify-center shrink-0 shadow-xs"
           >
             <BarChart3 class="w-5 h-5" />
           </div>
@@ -692,7 +699,7 @@ const openPlanModal = () => {
                   <!-- 序号徽章 -->
                   <span
                     class="w-4 h-4 rounded-none flex items-center justify-center text-xs font-mono font-bold shrink-0"
-                    :class="point.isPrimary ? 'bg-brand text-white' : 'border border-theme-border/80 text-text-3'"
+                    :class="point.isPrimary ? 'bg-theme-accent text-theme-on-accent' : 'border border-theme-border/80 text-text-3'"
                   >
                     {{ point.num }}
                   </span>
@@ -706,12 +713,8 @@ const openPlanModal = () => {
                 <button
                   type="button"
                   @click="openPlanModal"
-                  class="px-3 py-1 rounded-none text-xs font-serif font-bold transition-all cursor-pointer shrink-0"
-                  :class="[
-                    point.isPrimary
-                      ? 'bg-brand text-white hover:brightness-110 shadow-xs active:scale-98'
-                      : 'border border-theme-border/80 bg-theme-surface hover:border-brand text-text-1 hover:text-brand'
-                  ]"
+                  class="px-3 py-1 shrink-0"
+                  :class="point.isPrimary ? 'btn-dossier-primary' : 'btn-dossier-secondary'"
                 >
                   开始复习
                 </button>
@@ -833,10 +836,10 @@ const openPlanModal = () => {
          ══════════════════════════════════════════════════════════════ -->
     <div
       v-if="showPlanModal"
-      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs font-serif"
+      class="dossier-modal-backdrop"
       @click.self="showPlanModal = false"
     >
-      <div class="relative w-full max-w-md rounded-none border border-theme-border bg-theme-card p-6 shadow-2xl space-y-4 text-text-1">
+      <div class="dossier-modal-dialog max-w-md p-6 space-y-4">
         <div class="flex items-center justify-between pb-3 border-b border-theme-border/60">
           <div class="flex items-center gap-2 text-brand font-bold text-sm">
             <Sparkles class="w-4 h-4" />
@@ -877,14 +880,14 @@ const openPlanModal = () => {
           <button
             type="button"
             @click="showPlanModal = false"
-            class="px-3.5 py-1.5 rounded-none border border-theme-border text-xs text-text-3 hover:text-text-1 cursor-pointer transition-colors"
+            class="btn-dossier-secondary px-3.5 py-1.5"
           >
             稍后复习
           </button>
           <button
             type="button"
             @click="handleStartPractice"
-            class="px-4 py-2 rounded-none bg-brand hover:brightness-110 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors shadow-xs"
+            class="btn-dossier-primary px-4 py-2"
           >
             <span>立即进入靶向试炼</span>
             <ArrowRight class="w-3.5 h-3.5" />
