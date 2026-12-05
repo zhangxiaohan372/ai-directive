@@ -1,11 +1,15 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { Clock, Target, CheckCircle2, ArrowRight, BookOpen } from 'lucide-vue-next';
+import { Clock, Target, CheckCircle2, ArrowRight, BookOpen, Plus } from 'lucide-vue-next';
 import StudyQuizWorkspace from '../components/study/StudyQuizWorkspace.vue';
 import { useTheme } from '../composables/useTheme';
 import { useAuth } from '../composables/useAuth';
-import { useStudyContext } from '../composables/useStudyContext';
+import {
+  useStudyContext,
+  formatChapterTitle,
+  formatChapterNo,
+} from '../composables/useStudyContext';
 import { sound } from '../utils/audio';
 import { listWeakPoints, type MasteryDetailItem } from '../api/mastery';
 
@@ -14,63 +18,104 @@ const router = useRouter();
 const { themeMode } = useTheme();
 const { isAuthenticated } = useAuth();
 const {
-  materials,
-  activeMaterialId: globalActiveMaterialId,
+  books,
+  activeBook,
+  activeBookId,
+  activeChapterId,
+  chaptersInActiveBook,
   ensureCatalog,
-  setActiveMaterial,
+  setActiveBook,
+  setActiveChapter,
 } = useStudyContext();
 
 const elapsedSeconds = ref(0);
 let timerInterval: ReturnType<typeof setInterval> | null = null;
 
+// 当前书籍下的全部薄弱知识点（<80%）
 const weakPoints = ref<MasteryDetailItem[]>([]);
 const isLoadingWeak = ref(false);
-const selectedMaterialId = ref<number | null>(null);
+const selectedChapterId = ref<number | null>(null);
 const selectedKnowledgeId = ref<number | null>(null);
 
-// 将薄弱点按所属资料分组，方便顶栏快速切换
-const weakMaterialGroups = computed(() => {
-  const map = new Map<number, { materialId: number; materialTitle: string; count: number }>();
+// 将本书薄弱点按自然章节顺序（01 ~ N）分组
+const weakChapterGroups = computed(() => {
+  const countMap = new Map<number, { count: number; title: string }>();
   for (const item of weakPoints.value) {
-    const existing = map.get(item.materialId);
-    if (existing) {
-      existing.count++;
-    } else {
-      map.set(item.materialId, {
-        materialId: item.materialId,
-        materialTitle: item.materialTitle,
-        count: 1,
+    const prev = countMap.get(item.materialId);
+    if (prev) prev.count++;
+    else countMap.set(item.materialId, { count: 1, title: item.materialTitle });
+  }
+
+  const ordered: { chapterId: number; chapterIdx: number; title: string; count: number }[] = [];
+  chaptersInActiveBook.value.forEach((ch, idx) => {
+    const hit = countMap.get(ch.id);
+    if (hit) {
+      ordered.push({
+        chapterId: ch.id,
+        chapterIdx: idx,
+        title: formatChapterTitle(ch.title),
+        count: hit.count,
+      });
+    }
+  });
+
+  // 兜底：若目录尚未包含某章
+  if (ordered.length === 0 && countMap.size > 0) {
+    let fallbackIdx = 0;
+    for (const [id, info] of countMap.entries()) {
+      ordered.push({
+        chapterId: id,
+        chapterIdx: fallbackIdx++,
+        title: formatChapterTitle(info.title),
+        count: info.count,
       });
     }
   }
-  return Array.from(map.values()).sort((a, b) => b.count - a.count);
+  return ordered;
 });
 
-const weakPointsInSelectedMaterial = computed(() => {
-  if (!selectedMaterialId.value) return [];
-  return weakPoints.value.filter((item) => item.materialId === selectedMaterialId.value);
+const weakPointsInSelectedChapter = computed(() => {
+  if (!selectedChapterId.value) return [];
+  return weakPoints.value.filter((item) => item.materialId === selectedChapterId.value);
 });
 
-const selectedMaterialTitle = computed(() => {
-  if (!selectedMaterialId.value) return '当前讲义';
-  const fromCatalog = materials.value.find((m) => m.id === selectedMaterialId.value);
-  if (fromCatalog) return fromCatalog.title;
-  const fromWeak = weakPoints.value.find((w) => w.materialId === selectedMaterialId.value);
-  return fromWeak?.materialTitle || `讲义 #${selectedMaterialId.value}`;
+const selectedChapterTitle = computed(() => {
+  if (!selectedChapterId.value) return '当前章节';
+  const ch = chaptersInActiveBook.value.find((c) => c.id === selectedChapterId.value);
+  if (ch) return formatChapterTitle(ch.title);
+  const w = weakPoints.value.find((item) => item.materialId === selectedChapterId.value);
+  return w ? formatChapterTitle(w.materialTitle) : `章节 #${selectedChapterId.value}`;
 });
 
-// 当前在读讲义全部考点均已达标（0 个薄弱点）时展示友好引导，不静默错乱跳书
-const isCurrentMaterialAllMastered = computed(() => {
+const isActiveBookEmpty = computed(() => {
   return (
     isAuthenticated.value &&
     !isLoadingWeak.value &&
-    selectedMaterialId.value !== null &&
-    weakPointsInSelectedMaterial.value.length === 0
+    activeBook.value !== null &&
+    activeBook.value.chapterCount === 0
   );
 });
 
-function syncKnowledgeForMaterial(matId: number | null, preferredKpId?: number | null) {
-  if (!matId) {
+const isCurrentChapterAllMastered = computed(() => {
+  return (
+    isAuthenticated.value &&
+    !isLoadingWeak.value &&
+    !isActiveBookEmpty.value &&
+    selectedChapterId.value !== null &&
+    weakPointsInSelectedChapter.value.length === 0
+  );
+});
+
+const nextWeakChapterInBook = computed(() => {
+  return weakChapterGroups.value.find((g) => g.chapterId !== selectedChapterId.value) || null;
+});
+
+const otherBookWithChapters = computed(() => {
+  return books.value.find((b) => b.id !== activeBookId.value && b.chapterCount > 0) || null;
+});
+
+function syncKnowledgeForChapter(chapterId: number | null, preferredKpId?: number | null) {
+  if (!chapterId) {
     selectedKnowledgeId.value = null;
     return;
   }
@@ -78,49 +123,63 @@ function syncKnowledgeForMaterial(matId: number | null, preferredKpId?: number |
     selectedKnowledgeId.value = preferredKpId;
     return;
   }
-  const firstInMat = weakPoints.value.find((item) => item.materialId === matId);
-  selectedKnowledgeId.value = firstInMat?.knowledgeId ?? null;
+  const firstInChapter = weakPoints.value.find((item) => item.materialId === chapterId);
+  selectedKnowledgeId.value = firstInChapter?.knowledgeId ?? null;
 }
 
 async function loadWeakPointsData(isRefreshAfterAnswer = false) {
   if (!isAuthenticated.value) {
     weakPoints.value = [];
-    selectedMaterialId.value = null;
+    selectedChapterId.value = null;
     selectedKnowledgeId.value = null;
     return;
   }
   isLoadingWeak.value = !isRefreshAfterAnswer;
   try {
-    const [, list] = await Promise.all([
-      ensureCatalog(),
-      listWeakPoints({ threshold: 80 }),
-    ]);
-    weakPoints.value = list;
+    await ensureCatalog();
 
-    if (isRefreshAfterAnswer && selectedMaterialId.value) {
+    // 若 URL 显式带了 materialId，先同步至全局当前书与章
+    const queryMatId = Number(route.query.materialId);
+    const queryKpId = Number(route.query.knowledgeId);
+    if (!isRefreshAfterAnswer && Number.isFinite(queryMatId) && queryMatId > 0) {
+      setActiveChapter(queryMatId, {
+        knowledgeId: Number.isFinite(queryKpId) && queryKpId > 0 ? queryKpId : null,
+      });
+    }
+
+    // 若当前书籍为空（如计算机网络），无需拉取薄弱项
+    if (activeBook.value && activeBook.value.chapterCount === 0) {
+      weakPoints.value = [];
+      selectedChapterId.value = null;
+      selectedKnowledgeId.value = null;
       return;
     }
 
-    const queryMatId = Number(route.query.materialId);
-    const queryKpId = Number(route.query.knowledgeId);
+    const list = await listWeakPoints({
+      courseId: activeBookId.value ?? undefined,
+      threshold: 80,
+    });
+    weakPoints.value = list;
 
-    // 统一优先级：URL 显式指定 -> 全局当前在读讲义 -> 薄弱项列表首本
-    let resolvedMatId: number | null = null;
-    if (Number.isFinite(queryMatId) && queryMatId > 0) {
-      resolvedMatId = queryMatId;
-      setActiveMaterial(queryMatId, {
-        knowledgeId: Number.isFinite(queryKpId) && queryKpId > 0 ? queryKpId : null,
-      });
-    } else if (globalActiveMaterialId.value && globalActiveMaterialId.value > 0) {
-      resolvedMatId = globalActiveMaterialId.value;
-    } else if (list.length > 0) {
-      resolvedMatId = list[0].materialId;
-      setActiveMaterial(resolvedMatId, { knowledgeId: list[0].knowledgeId });
+    if (isRefreshAfterAnswer && selectedChapterId.value) {
+      return;
     }
 
-    selectedMaterialId.value = resolvedMatId;
-    syncKnowledgeForMaterial(
-      resolvedMatId,
+    let resolvedChapterId: number | null = null;
+    if (Number.isFinite(queryMatId) && queryMatId > 0) {
+      resolvedChapterId = queryMatId;
+    } else if (activeChapterId.value && activeChapterId.value > 0) {
+      resolvedChapterId = activeChapterId.value;
+    } else if (list.length > 0) {
+      resolvedChapterId = list[0].materialId;
+      setActiveChapter(resolvedChapterId, { knowledgeId: list[0].knowledgeId });
+    } else if (chaptersInActiveBook.value.length > 0) {
+      resolvedChapterId = chaptersInActiveBook.value[0].id;
+    }
+
+    selectedChapterId.value = resolvedChapterId;
+    syncKnowledgeForChapter(
+      resolvedChapterId,
       Number.isFinite(queryKpId) && queryKpId > 0 ? queryKpId : null
     );
   } catch {
@@ -130,29 +189,29 @@ async function loadWeakPointsData(isRefreshAfterAnswer = false) {
   }
 }
 
-const handleSelectWeakMaterial = (matId: number) => {
-  if (!Number.isFinite(matId) || matId <= 0) return;
+const handleSelectWeakChapter = (chapterId: number) => {
+  if (!Number.isFinite(chapterId) || chapterId <= 0) return;
   sound.playPaperRustle();
-  selectedMaterialId.value = matId;
-  const firstInMat = weakPoints.value.find((item) => item.materialId === matId);
-  selectedKnowledgeId.value = firstInMat?.knowledgeId ?? null;
-  setActiveMaterial(matId, { knowledgeId: selectedKnowledgeId.value });
+  selectedChapterId.value = chapterId;
+  const firstInChapter = weakPoints.value.find((item) => item.materialId === chapterId);
+  selectedKnowledgeId.value = firstInChapter?.knowledgeId ?? null;
+  setActiveChapter(chapterId, { knowledgeId: selectedKnowledgeId.value });
   router.replace({
     path: '/practice',
     query: {
-      materialId: String(matId),
+      materialId: String(chapterId),
       ...(selectedKnowledgeId.value ? { knowledgeId: String(selectedKnowledgeId.value) } : {}),
     },
   });
 };
 
-const handleFullReviewCurrentMaterial = () => {
-  if (!selectedMaterialId.value) return;
+const handleFullReviewCurrentChapter = () => {
+  if (!selectedChapterId.value) return;
   sound.playStampThud();
-  setActiveMaterial(selectedMaterialId.value);
+  setActiveChapter(selectedChapterId.value);
   router.push({
     path: '/study',
-    query: { materialId: String(selectedMaterialId.value) },
+    query: { materialId: String(selectedChapterId.value) },
   });
 };
 
@@ -175,11 +234,18 @@ watch(isAuthenticated, (authed) => {
   if (authed) void loadWeakPointsData();
 });
 
-// 响应顶部 ActiveStudyBar 全局换书
-watch(globalActiveMaterialId, (nextMatId) => {
-  if (!isAuthenticated.value || !nextMatId || nextMatId === selectedMaterialId.value) return;
-  selectedMaterialId.value = nextMatId;
-  syncKnowledgeForMaterial(nextMatId);
+// 切换当前在读书籍时，重新拉取新书的薄弱考点清单
+watch(activeBookId, () => {
+  if (isAuthenticated.value) {
+    void loadWeakPointsData();
+  }
+});
+
+// 同一本书内切章时立即联动
+watch(activeChapterId, (nextChapterId) => {
+  if (!isAuthenticated.value || !nextChapterId || nextChapterId === selectedChapterId.value) return;
+  selectedChapterId.value = nextChapterId;
+  syncKnowledgeForChapter(nextChapterId);
 });
 
 const formatTimer = (totalSeconds: number): string => {
@@ -196,33 +262,35 @@ const onGoHome = () => {
 
 <template>
   <div class="h-full w-full flex-1 min-h-0 flex flex-col font-serif select-none bg-theme-desk text-theme-ink overflow-hidden">
-    <!-- 薄弱考点专项强化信息条（真实 GET /api/mastery/weak 驱动） -->
+    <!-- 整书薄弱项专项强化信息条 -->
     <div
       class="h-9 px-4 sm:px-8 border-b border-theme-border/70 bg-theme-card/60 backdrop-blur-xs flex items-center justify-between gap-3 text-xs font-serif shrink-0 select-none"
     >
       <div class="flex items-center gap-2 min-w-0">
         <div class="flex items-center gap-1.5 text-theme-accent font-bold shrink-0">
           <Target class="w-3.5 h-3.5" />
-          <span>薄弱考点专项强化模式</span>
+          <span>整书薄弱强化</span>
         </div>
         <span class="text-theme-border hidden sm:inline">·</span>
-        <span class="text-theme-muted hidden sm:inline shrink-0">
-          本卷待攻坚：<strong class="text-theme-ink font-mono">{{ weakPointsInSelectedMaterial.length }}</strong> 项
-          / 全库：<strong class="text-warn font-mono">{{ weakPoints.length }}</strong> 项（&lt;80%）
+        <span v-if="activeBook" class="text-theme-muted hidden sm:inline shrink-0">
+          本书待攻坚：<strong class="text-warn font-mono">{{ weakPoints.length }}</strong> 项
+          <template v-if="selectedChapterId">
+            / 本章：<strong class="text-theme-ink font-mono">{{ weakPointsInSelectedChapter.length }}</strong> 项
+          </template>
         </span>
 
-        <!-- 按含薄弱点的资料快速切换（同步更新全站当前在读讲义） -->
+        <!-- 仅列出当前这本书内含薄弱点的有序章节 -->
         <select
-          v-if="weakMaterialGroups.length > 0"
-          :value="weakPointsInSelectedMaterial.length > 0 ? (selectedMaterialId ?? '') : ''"
-          @change="handleSelectWeakMaterial(Number(($event.target as HTMLSelectElement).value))"
-          class="hidden md:inline-block ml-2 max-w-60 px-2 py-0.5 text-xs bg-theme-surface border border-theme-border text-theme-ink outline-none focus:border-theme-accent truncate"
+          v-if="weakChapterGroups.length > 0"
+          :value="weakPointsInSelectedChapter.length > 0 ? (selectedChapterId ?? '') : ''"
+          @change="handleSelectWeakChapter(Number(($event.target as HTMLSelectElement).value))"
+          class="hidden md:inline-block ml-2 max-w-64 px-2 py-0.5 text-xs bg-theme-surface border border-theme-border text-theme-ink outline-none focus:border-theme-accent truncate"
         >
-          <option v-if="weakPointsInSelectedMaterial.length === 0" value="" disabled>
-            切换到含薄弱点的讲义 ({{ weakMaterialGroups.length }} 份)...
+          <option v-if="weakPointsInSelectedChapter.length === 0" value="" disabled>
+            选择本书含薄弱点的章节 ({{ weakChapterGroups.length }} 章)...
           </option>
-          <option v-for="g in weakMaterialGroups" :key="g.materialId" :value="g.materialId">
-            {{ g.materialTitle }} ({{ g.count }} 项薄弱)
+          <option v-for="g in weakChapterGroups" :key="g.chapterId" :value="g.chapterId">
+            {{ formatChapterNo(g.chapterIdx) }} · {{ g.title }} ({{ g.count }} 项薄弱)
           </option>
         </select>
       </div>
@@ -235,9 +303,47 @@ const onGoHome = () => {
       </div>
     </div>
 
-    <!-- 边界态：当前在读讲义已全部达标（0 薄弱项），友好提示而不静默错乱跳书 -->
+    <!-- 空书籍态（例如当前在读为《计算机网络》0 章） -->
     <main
-      v-if="isCurrentMaterialAllMastered"
+      v-if="isActiveBookEmpty && activeBook"
+      class="flex-1 min-h-0 flex items-center justify-center p-6 overflow-y-auto"
+    >
+      <div class="max-w-lg w-full p-7 border border-theme-border-strong bg-theme-card text-center space-y-4 shadow-md">
+        <div class="w-12 h-12 mx-auto border border-theme-accent/40 bg-theme-accent/12 text-theme-accent flex items-center justify-center">
+          <BookOpen class="w-6 h-6" />
+        </div>
+        <div class="space-y-1.5">
+          <h2 class="text-base sm:text-lg font-serif font-black text-theme-ink">
+            《{{ activeBook.title }}》暂未导入讲义章节
+          </h2>
+          <p class="text-xs font-sans text-theme-secondary leading-relaxed">
+            先为本书上传首份讲义切分考点后，即可在此开展整书薄弱项专项强化。
+          </p>
+        </div>
+        <div class="pt-2 flex flex-wrap items-center justify-center gap-3">
+          <button
+            type="button"
+            @click="router.push({ path: '/studio', query: { courseId: String(activeBook.id) } })"
+            class="btn-dossier-primary px-4 py-2"
+          >
+            <Plus class="w-3.5 h-3.5" />
+            <span>前往解析工坊导入首章</span>
+          </button>
+          <button
+            v-if="otherBookWithChapters"
+            type="button"
+            @click="setActiveBook(otherBookWithChapters.id)"
+            class="btn-dossier-secondary px-4 py-2"
+          >
+            <span>切回《{{ otherBookWithChapters.title }}》强化</span>
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <!-- 边界态：当前章节或整本书已全部达标 -->
+    <main
+      v-else-if="isCurrentChapterAllMastered"
       class="flex-1 min-h-0 flex items-center justify-center p-6 overflow-y-auto"
     >
       <div class="max-w-lg w-full p-7 border border-theme-border-strong bg-theme-card text-center space-y-4 shadow-md">
@@ -246,45 +352,51 @@ const onGoHome = () => {
         </div>
         <div class="space-y-1.5">
           <h2 class="text-base sm:text-lg font-serif font-black text-theme-ink">
-            当前在读讲义「{{ selectedMaterialTitle }}」已无薄弱考点
+            {{
+              nextWeakChapterInBook
+                ? `本章「${selectedChapterTitle}」已无薄弱考点`
+                : `《${activeBook?.title || '本书'}》全书考点均已达标`
+            }}
           </h2>
           <p class="text-xs font-sans text-theme-secondary leading-relaxed">
-            该讲义下所有可溯源知识点均已达到 80% 以上达标线（或暂未创建薄弱考点）。
-            <template v-if="weakMaterialGroups.length > 0">
-              全库其余 <strong class="text-warn">{{ weakMaterialGroups.length }}</strong> 份讲义尚有 <strong class="text-warn">{{ weakPoints.length }}</strong> 项待攻坚考点。
+            <template v-if="nextWeakChapterInBook">
+              本章所有知识点均已达到 80% 达标线；本书其余 <strong class="text-warn">{{ weakChapterGroups.length }}</strong> 章尚有 <strong class="text-warn">{{ weakPoints.length }}</strong> 项薄弱考点待攻克。
+            </template>
+            <template v-else>
+              恭喜！本书所有已录入的溯源知识点均已达到 80% 以上掌握度，可随时进入全卷复查。
             </template>
           </p>
         </div>
 
         <div class="pt-2 flex flex-wrap items-center justify-center gap-3">
           <button
-            v-if="weakMaterialGroups.length > 0"
+            v-if="nextWeakChapterInBook"
             type="button"
-            @click="handleSelectWeakMaterial(weakMaterialGroups[0].materialId)"
+            @click="handleSelectWeakChapter(nextWeakChapterInBook.chapterId)"
             class="btn-dossier-primary px-4 py-2"
           >
-            <span>攻坚下一本：{{ weakMaterialGroups[0].materialTitle }} ({{ weakMaterialGroups[0].count }} 项)</span>
+            <span>攻坚本书下一薄弱章：{{ nextWeakChapterInBook.title }} ({{ nextWeakChapterInBook.count }} 项)</span>
             <ArrowRight class="w-3.5 h-3.5" />
           </button>
 
           <button
             type="button"
-            @click="handleFullReviewCurrentMaterial"
+            @click="handleFullReviewCurrentChapter"
             class="btn-dossier-secondary px-4 py-2"
           >
             <BookOpen class="w-3.5 h-3.5" />
-            <span>本卷全考点复查</span>
+            <span>本章全考点复查</span>
           </button>
         </div>
       </div>
     </main>
 
-    <!-- 主工作台：锁定当前在读讲义且仅加载低于 80% 的薄弱考点 -->
+    <!-- 主工作台：锁定当前在读书籍与章节且仅加载低于 80% 的薄弱考点 -->
     <main v-else class="flex-1 min-h-0 flex flex-col overflow-hidden">
       <StudyQuizWorkspace
         :themeMode="themeMode"
         :weakOnly="true"
-        :materialId="selectedMaterialId"
+        :materialId="selectedChapterId"
         :initialKnowledgeId="selectedKnowledgeId"
         @backToLibrary="onGoHome"
         @masteryUpdated="handleMasteryUpdated"

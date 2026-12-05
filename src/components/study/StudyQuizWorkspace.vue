@@ -26,7 +26,11 @@ import KaTeXFormula from '../common/KaTeXFormula.vue';
 import { buildQuestionsFromMaterial, type StudyQuestionItem } from './questionBuilder';
 import { sound } from '../../utils/audio';
 import { useAuth } from '../../composables/useAuth';
-import { useStudyContext } from '../../composables/useStudyContext';
+import {
+  useStudyContext,
+  formatChapterTitle,
+  formatChapterNo,
+} from '../../composables/useStudyContext';
 import { verifyGrounding, type VerifyGroundingResponse } from '../../api/academic';
 import {
   getMaterialDetail,
@@ -60,7 +64,11 @@ const router = useRouter();
 const { isAuthenticated, openLogin } = useAuth();
 const {
   materials: availableMaterials,
+  activeBook,
   activeMaterialId: globalActiveMaterialId,
+  chaptersInActiveBook,
+  prevChapter,
+  nextChapter,
   ensureCatalog,
   setActiveMaterial,
   upsertMaterial,
@@ -399,12 +407,12 @@ const handleNextQuestionOrFinish = () => {
   sound.playPaperRustle();
   if (currentQuestionIndex.value < questions.value.length - 1) {
     selectQuestion(currentQuestionIndex.value + 1);
+  } else if (nextChapter.value) {
+    sound.playStampThud();
+    void handleSwitchMaterial(nextChapter.value.id);
   } else {
     sound.playStampThud();
-    router.push({
-      path: '/analytics',
-      query: activeMaterialId.value ? { materialId: String(activeMaterialId.value) } : undefined,
-    });
+    router.push('/analytics');
   }
 };
 
@@ -474,31 +482,62 @@ watch(
   <div class="relative w-full h-full flex-1 min-h-0 flex flex-col font-serif select-none overflow-hidden bg-theme-desk text-theme-ink">
     <!-- 顶部研学沉浸信息栏 -->
     <header class="shrink-0 h-13 px-4 sm:px-8 flex items-center justify-between border-b border-theme-border/60 bg-theme-card/80 backdrop-blur-xs text-xs font-serif z-20 transition-colors gap-3">
-      <!-- 左侧：返回 + 讲义切换下拉框 -->
-      <div class="flex items-center gap-2 min-w-0">
+      <!-- 左侧：返回 + 当前书名 + 书内翻章控制（仅列本书章节） -->
+      <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
         <button
           type="button"
           @click="emit('backToLibrary')"
           class="flex items-center gap-1 text-theme-muted hover:text-theme-ink transition-colors cursor-pointer py-1 font-serif group shrink-0"
-          title="交回讲义并返回资料库大厅"
+          title="合上书卷并返回藏书阁"
         >
           <ChevronLeft class="w-4 h-4 group-hover:-translate-x-0.5 transition-transform" />
           <span class="font-bold">返回</span>
         </button>
         <span class="text-theme-border/60 shrink-0">/</span>
 
-        <select
-          v-if="availableMaterials.length > 0"
-          :value="activeMaterialId ?? ''"
-          @change="handleSwitchMaterial(Number(($event.target as HTMLSelectElement).value))"
-          class="max-w-48 sm:max-w-80 bg-theme-surface border border-theme-border/70 px-2 py-1 text-xs font-serif font-bold text-theme-ink outline-none focus:border-theme-accent truncate"
+        <span
+          v-if="activeBook && !weakOnly"
+          class="hidden xl:inline text-theme-accent font-bold truncate max-w-44 shrink-0"
+          :title="activeBook.title"
         >
-          <option v-for="m in availableMaterials" :key="m.id" :value="m.id">
-            {{ m.title }} ({{ m.knowledgeCount }} 考点 · {{ Math.round(Number(m.masteryRate ?? 0)) }}%)
-          </option>
-        </select>
+          《{{ activeBook.title }}》
+        </span>
+        <span v-if="activeBook && !weakOnly" class="hidden xl:inline text-theme-border/60 shrink-0">/</span>
+
+        <template v-if="chaptersInActiveBook.length > 0">
+          <button
+            type="button"
+            :disabled="!prevChapter"
+            @click="prevChapter && handleSwitchMaterial(prevChapter.id)"
+            class="px-1.5 py-1 border border-theme-border/70 bg-theme-surface text-theme-secondary hover:text-theme-ink hover:border-theme-accent disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer shrink-0"
+            title="翻至上一章"
+          >
+            <ChevronLeft class="w-3.5 h-3.5" />
+          </button>
+
+          <select
+            :value="activeMaterialId ?? ''"
+            @change="handleSwitchMaterial(Number(($event.target as HTMLSelectElement).value))"
+            aria-label="切换当前书籍章节"
+            class="max-w-44 sm:max-w-72 bg-theme-surface border border-theme-border/70 px-2 py-1 text-xs font-serif font-bold text-theme-ink outline-none focus:border-theme-accent truncate"
+          >
+            <option v-for="(ch, idx) in chaptersInActiveBook" :key="ch.id" :value="ch.id">
+              {{ formatChapterNo(idx) }} · {{ formatChapterTitle(ch.title) }} ({{ ch.knowledgeCount }} 考点 · {{ Math.round(Number(ch.masteryRate ?? 0)) }}%)
+            </option>
+          </select>
+
+          <button
+            type="button"
+            :disabled="!nextChapter"
+            @click="nextChapter && handleSwitchMaterial(nextChapter.id)"
+            class="px-1.5 py-1 border border-theme-border/70 bg-theme-surface text-theme-secondary hover:text-theme-ink hover:border-theme-accent disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer shrink-0"
+            title="翻至下一章"
+          >
+            <ChevronRight class="w-3.5 h-3.5" />
+          </button>
+        </template>
         <span v-else class="text-theme-ink font-bold truncate max-w-44 sm:max-w-80">
-          {{ materialTitle }}
+          {{ activeBook ? `《${activeBook.title}》` : materialTitle }}
         </span>
       </div>
 
@@ -917,7 +956,15 @@ watch(
                 @click="handleNextQuestionOrFinish"
                 class="btn-dossier-primary px-5 py-2.5 gap-2"
               >
-                <span>{{ currentQuestionIndex < questions.length - 1 ? '下一题' : '查看掌握度分析' }}</span>
+                <span>
+                  {{
+                    currentQuestionIndex < questions.length - 1
+                      ? '下一题'
+                      : nextChapter
+                        ? `进入下一章：${formatChapterTitle(nextChapter.title)}`
+                        : '查看整书掌握度'
+                  }}
+                </span>
                 <ArrowRight class="w-3.5 h-3.5" />
               </button>
 
@@ -966,20 +1013,22 @@ watch(
       </StudyBookChassis>
     </main>
 
-    <!-- 空资料库引导 -->
+    <!-- 空书籍 / 无章节引导 -->
     <main v-else class="flex-1 min-h-0 w-full p-6 flex items-center justify-center">
       <div class="max-w-md w-full p-8 border border-theme-border bg-theme-card text-center space-y-3">
         <BookOpen class="w-8 h-8 mx-auto text-theme-accent" />
-        <h3 class="text-base font-serif font-bold text-theme-ink">暂无可研读的学习资料</h3>
+        <h3 class="text-base font-serif font-bold text-theme-ink">
+          {{ activeBook ? `《${activeBook.title}》暂无已录入章节` : '暂无可研读的学习书籍' }}
+        </h3>
         <p class="text-xs font-sans text-theme-secondary">
-          当前账号下尚无已入库讲义，请先前往解析工坊导入第一份 Markdown 讲义。
+          前往章节解析工坊上传本地讲义，即可为本书切分原文段落并自动生成溯源考题。
         </p>
         <button
           type="button"
           @click="router.push('/studio')"
           class="btn-dossier-primary px-5 py-2 mx-auto"
         >
-          前往解析工坊
+          前往导入首章
         </button>
       </div>
     </main>

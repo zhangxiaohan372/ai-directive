@@ -15,6 +15,7 @@ import {
   LayoutGrid,
   Award,
   ChevronRight,
+  ChevronLeft,
   X,
   RefreshCw,
   AlertCircle,
@@ -24,7 +25,11 @@ import {
 import { sound } from '../../utils/audio';
 import scholarCornerVignette from '../../assets/images/scholar_desk_corner_vignette.jpg';
 import { useAuth } from '../../composables/useAuth';
-import { useStudyContext } from '../../composables/useStudyContext';
+import {
+  useStudyContext,
+  formatChapterTitle,
+  formatChapterNo,
+} from '../../composables/useStudyContext';
 import { type MaterialSummary } from '../../api/materials';
 import {
   getMasteryOverview,
@@ -49,14 +54,15 @@ const route = useRoute();
 const router = useRouter();
 const { isAuthenticated, openLogin } = useAuth();
 const {
-  courses,
+  books,
   materials: allMaterials,
-  activeCourseId: globalActiveCourseId,
-  activeMaterialId: globalActiveMaterialId,
-  activeMaterial: globalActiveMaterial,
-  activeCourse: globalActiveCourse,
+  activeBook,
+  activeBookId: globalActiveBookId,
+  activeChapterId: globalActiveChapterId,
+  activeChapter: globalActiveChapter,
   ensureCatalog,
-  setActiveMaterial,
+  setActiveBook,
+  setActiveChapter,
 } = useStudyContext();
 const isDark = computed(() => props.themeMode === 'dark');
 
@@ -66,11 +72,11 @@ const radarChartRef = ref<HTMLDivElement | null>(null);
 let barChartInstance: echarts.ECharts | null = null;
 let radarChartInstance: echarts.ECharts | null = null;
 
-// 真实后端数据（默认聚焦全局「当前在读讲义」，支持三视角切换且不破坏在读状态）
-type AnalyticsScopeMode = 'material' | 'course' | 'all';
-const scopeMode = ref<AnalyticsScopeMode>('material');
-const selectedCourseId = ref<number | null>(null);
-const selectedMaterialId = ref<number | null>(null);
+// 默认进入「整本书分析（book）」视角：按章节聚合柱状图，点击柱条可下钻单章明细
+type AnalyticsScopeMode = 'book' | 'chapter' | 'all';
+const scopeMode = ref<AnalyticsScopeMode>('book');
+const selectedBookId = ref<number | null>(null);
+const selectedChapterId = ref<number | null>(null);
 
 const overview = ref<MasteryOverview>({
   totalKnowledgeCount: 0,
@@ -86,13 +92,98 @@ const isLoading = ref(false);
 const loadError = ref<string | null>(null);
 const showPlanModal = ref(false);
 
-const filteredMaterials = computed<MaterialSummary[]>(() => {
-  if (selectedCourseId.value === null) return allMaterials.value;
-  return allMaterials.value.filter((m) => m.courseId === selectedCourseId.value);
+const currentScopedBook = computed(() => {
+  if (selectedBookId.value === null) return null;
+  return books.value.find((b) => b.id === selectedBookId.value) || null;
+});
+
+const chaptersInSelectedBook = computed<MaterialSummary[]>(() => {
+  if (currentScopedBook.value) return currentScopedBook.value.chapters;
+  return [...allMaterials.value].sort((a, b) => a.id - b.id);
+});
+
+const currentScopedChapter = computed<MaterialSummary | null>(() => {
+  if (selectedChapterId.value === null) return null;
+  return allMaterials.value.find((m) => m.id === selectedChapterId.value) || null;
 });
 
 const averageMastery = computed(() => Number(overview.value.averageMasteryScore ?? 0).toFixed(1));
 const passRateText = computed(() => Number(overview.value.passRate ?? 0).toFixed(1));
+
+// 是否按「章节」聚合展示柱状图（整本书 / 全库视角下按章聚合，避免 221 个考点挤在一起）
+const isChapterAggregatedView = computed(() => scopeMode.value !== 'chapter');
+
+interface ChapterBarRow {
+  materialId: number;
+  chapterNo: string;
+  shortTitle: string;
+  fullTitle: string;
+  avgScore: number;
+  masteredCount: number;
+  totalCount: number;
+}
+
+const chapterBarRows = computed<ChapterBarRow[]>(() => {
+  const items = overview.value.items || [];
+  if (items.length === 0) return [];
+
+  const statsMap = new Map<
+    number,
+    { sum: number; total: number; mastered: number; rawTitle: string }
+  >();
+  for (const item of items) {
+    const score = Number(item.masteryScore ?? 0);
+    const prev = statsMap.get(item.materialId);
+    if (prev) {
+      prev.sum += score;
+      prev.total += 1;
+      if (score >= 80) prev.mastered += 1;
+    } else {
+      statsMap.set(item.materialId, {
+        sum: score,
+        total: 1,
+        mastered: score >= 80 ? 1 : 0,
+        rawTitle: item.materialTitle,
+      });
+    }
+  }
+
+  // 按当前书的自然章节顺序排列
+  const rows: ChapterBarRow[] = [];
+  chaptersInSelectedBook.value.forEach((ch, idx) => {
+    const stat = statsMap.get(ch.id);
+    if (stat) {
+      const clean = formatChapterTitle(ch.title);
+      rows.push({
+        materialId: ch.id,
+        chapterNo: formatChapterNo(idx),
+        shortTitle: clean.length > 9 ? `${clean.slice(0, 9)}…` : clean,
+        fullTitle: clean,
+        avgScore: Math.round(stat.sum / stat.total),
+        masteredCount: stat.mastered,
+        totalCount: stat.total,
+      });
+      statsMap.delete(ch.id);
+    }
+  });
+
+  // 补充剩余章节（全库模式）
+  let extraIdx = rows.length;
+  for (const [matId, stat] of statsMap.entries()) {
+    const clean = formatChapterTitle(stat.rawTitle);
+    rows.push({
+      materialId: matId,
+      chapterNo: formatChapterNo(extraIdx++),
+      shortTitle: clean.length > 9 ? `${clean.slice(0, 9)}…` : clean,
+      fullTitle: clean,
+      avgScore: Math.round(stat.sum / stat.total),
+      masteredCount: stat.mastered,
+      totalCount: stat.total,
+    });
+  }
+
+  return rows;
+});
 
 const topWeakPoints = computed(() =>
   (overview.value.weakPoints || []).slice(0, 5).map((item, idx) => ({
@@ -100,41 +191,23 @@ const topWeakPoints = computed(() =>
     num: idx + 1,
     accuracy: Math.round(Number(item.masteryScore ?? 0)),
     isPrimary: idx === 0,
-    advice: `所属讲义「${item.materialTitle}」第 §${(item.paragraphIndex ?? 0) + 1} 段 · 当前掌握度 ${Math.round(Number(item.masteryScore ?? 0))}%`,
+    advice: `章节「${formatChapterTitle(item.materialTitle)}」第 §${(item.paragraphIndex ?? 0) + 1} 段 · 当前掌握度 ${Math.round(Number(item.masteryScore ?? 0))}%`,
   }))
 );
 
-// 雷达图聚合维度（查看多份资料时按资料聚合 Top 6；查看单份资料时取知识点 Top 6）
+// 雷达图聚合维度（整书视角：Top 6 核心章节；单章视角：本章 Top 6 考点）
 const radarDimensions = computed<{ name: string; value: number }[]>(() => {
-  const items = overview.value.items || [];
-  if (items.length === 0) return [];
-
-  const uniqueMaterials = new Set(items.map((i) => i.materialId));
-  if (selectedMaterialId.value === null && uniqueMaterials.size >= 3) {
-    const grouped = new Map<number, { title: string; sum: number; count: number }>();
-    for (const item of items) {
-      const prev = grouped.get(item.materialId);
-      const score = Number(item.masteryScore ?? 0);
-      if (prev) {
-        prev.sum += score;
-        prev.count += 1;
-      } else {
-        grouped.set(item.materialId, {
-          title: item.materialTitle.replace(/[《》]/g, ''),
-          sum: score,
-          count: 1,
-        });
-      }
-    }
-    return Array.from(grouped.values())
-      .sort((a, b) => b.count - a.count)
+  if (isChapterAggregatedView.value && chapterBarRows.value.length >= 3) {
+    return [...chapterBarRows.value]
+      .sort((a, b) => b.totalCount - a.totalCount)
       .slice(0, 6)
-      .map((g) => ({
-        name: g.title.length > 8 ? `${g.title.slice(0, 8)}…` : g.title,
-        value: Math.round(g.sum / g.count),
+      .map((r) => ({
+        name: r.fullTitle.length > 8 ? `${r.fullTitle.slice(0, 8)}…` : r.fullTitle,
+        value: r.avgScore,
       }));
   }
 
+  const items = overview.value.items || [];
   return items.slice(0, 6).map((item) => ({
     name: item.knowledgeName.length > 8 ? `${item.knowledgeName.slice(0, 8)}…` : item.knowledgeName,
     value: Math.round(Number(item.masteryScore ?? 0)),
@@ -144,26 +217,29 @@ const radarDimensions = computed<{ name: string; value: number }[]>(() => {
 const overallEvaluationText = computed(() => {
   const total = overview.value.totalKnowledgeCount;
   if (total === 0) {
-    return '当前筛选范围内尚无知识点记录，请先在资料解析工坊导入讲义或切换筛选条件。';
+    if (currentScopedBook.value && currentScopedBook.value.chapterCount === 0) {
+      return `《${currentScopedBook.value.title}》尚未录入讲义章节，请前往资料解析工坊导入首章后即可自动生成整书分析报告。`;
+    }
+    return '当前筛选范围内尚无知识点记录，请切换书籍或先在解析工坊导入章节。';
   }
   const avg = Number(overview.value.averageMasteryScore ?? 0);
   const mastered = overview.value.masteredCount;
   const weak = overview.value.weakCount;
   const weakest = overview.value.weakPoints?.[0];
-  const strongest = [...(overview.value.items || [])].sort(
-    (a, b) => Number(b.masteryScore ?? 0) - Number(a.masteryScore ?? 0)
-  )[0];
+  const scopeLabel =
+    scopeMode.value === 'chapter' && currentScopedChapter.value
+      ? `本章「${formatChapterTitle(currentScopedChapter.value.title)}」`
+      : currentScopedBook.value
+        ? `《${currentScopedBook.value.title}》全书`
+        : '全库藏书';
 
   if (weak === 0) {
-    return `全部 ${total} 个知识点均已达到 80% 以上达标线，平均掌握度 ${avg.toFixed(1)}%，知识结构非常扎实！`;
+    return `${scopeLabel}全部 ${total} 个考点均已达到 80% 以上达标线，平均掌握度 ${avg.toFixed(1)}%，知识结构非常扎实！`;
   }
-  const strongHint = strongest && Number(strongest.masteryScore) >= 80
-    ? `在「${strongest.knowledgeName}」(${Math.round(Number(strongest.masteryScore))}%) 等考点表现突出，`
-    : '';
   const weakHint = weakest
-    ? `当前首要待突破考点为「${weakest.knowledgeName}」(${Math.round(Number(weakest.masteryScore))}%)，建议点击右侧直接进入靶向强化。`
+    ? `当前首要待突破考点为「${weakest.knowledgeName}」(${Math.round(Number(weakest.masteryScore))}%)，可点击柱状图章节下钻或从右侧直达强化。`
     : '';
-  return `当前共追踪 ${total} 个溯源考点，已达标 ${mastered} 项、待强化 ${weak} 项（均分 ${avg.toFixed(1)}%）。${strongHint}${weakHint}`;
+  return `${scopeLabel}共追踪 ${total} 个溯源考点，已达标 ${mastered} 项、待强化 ${weak} 项（均分 ${avg.toFixed(1)}%）。${weakHint}`;
 });
 
 const studySuggestions = computed(() => {
@@ -188,7 +264,7 @@ const studySuggestions = computed(() => {
   for (const w of topWeakPoints.value.slice(0, 3)) {
     list.push({
       id: `weak-${w.knowledgeId}`,
-      title: `针对「${w.knowledgeName}」开展原文溯源强化（当前 ${w.accuracy}%）`,
+      title: `攻克「${w.knowledgeName}」（${formatChapterTitle(w.materialTitle)} · ${w.accuracy}%）`,
       status: 'pending',
       statusText: '待攻克',
       materialId: w.materialId,
@@ -199,7 +275,7 @@ const studySuggestions = computed(() => {
   if (list.length === 0) {
     list.push({
       id: 'empty-hint',
-      title: '前往资料库挑选一份讲义开启首次研答记分',
+      title: '前往解析工坊导入首章讲义，开启整书掌握度追踪',
       status: 'pending',
       statusText: '待开始',
     });
@@ -208,13 +284,18 @@ const studySuggestions = computed(() => {
   return list;
 });
 
-const escapeHtml = (str: string) =>
-  str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-
 const readThemeToken = (varName: string, fallback: string): string => {
   if (typeof window === 'undefined') return fallback;
   const val = getComputedStyle(document.documentElement).getPropertyValue(varName).trim();
   return val || fallback;
+};
+
+const drillDownToChapter = (materialId: number) => {
+  sound.playPaperRustle();
+  scopeMode.value = 'chapter';
+  selectedChapterId.value = materialId;
+  setActiveChapter(materialId);
+  void loadOverviewOnly();
 };
 
 const initOrUpdateCharts = () => {
@@ -236,29 +317,45 @@ const initOrUpdateCharts = () => {
     return badColor;
   };
 
-  const items = overview.value.items || [];
-  const names = items.map((i) =>
-    i.knowledgeName.length > 10 ? `${i.knowledgeName.slice(0, 10)}…` : i.knowledgeName
-  );
-  const scores = items.map((i) => Math.round(Number(i.masteryScore ?? 0)));
-  const needsZoom = items.length > 10;
+  const aggregated = isChapterAggregatedView.value;
+  const chRows = chapterBarRows.value;
+  const kpItems = overview.value.items || [];
 
-  // 1. 柱状图（超过 10 个考点自动开启 dataZoom 防标签重叠）
+  const names = aggregated
+    ? chRows.map((r) => `${r.chapterNo} ${r.shortTitle}`)
+    : kpItems.map((i) =>
+        i.knowledgeName.length > 10 ? `${i.knowledgeName.slice(0, 10)}…` : i.knowledgeName
+      );
+  const scores = aggregated
+    ? chRows.map((r) => r.avgScore)
+    : kpItems.map((i) => Math.round(Number(i.masteryScore ?? 0)));
+  const dataCount = aggregated ? chRows.length : kpItems.length;
+  const needsZoom = dataCount > 10;
+
+  // 1. 柱状图（整书视角按章聚合，点击章节柱条下钻单章；单章视角按考点展示，点击直达原文）
   if (barChartRef.value) {
     if (!barChartInstance) {
       barChartInstance = echarts.init(barChartRef.value);
       barChartInstance.on('click', (params: any) => {
         const idx = Number(params.dataIndex);
-        const target = overview.value.items?.[idx];
-        if (target) {
-          sound.playPaperRustle();
-          router.push({
-            path: '/study',
-            query: {
-              materialId: String(target.materialId),
-              knowledgeId: String(target.knowledgeId),
-            },
-          });
+        if (isChapterAggregatedView.value) {
+          const targetChapter = chapterBarRows.value[idx];
+          if (targetChapter) {
+            drillDownToChapter(targetChapter.materialId);
+          }
+        } else {
+          const targetKp = overview.value.items?.[idx];
+          if (targetKp) {
+            sound.playPaperRustle();
+            setActiveChapter(targetKp.materialId, { knowledgeId: targetKp.knowledgeId });
+            router.push({
+              path: '/study',
+              query: {
+                materialId: String(targetKp.materialId),
+                knowledgeId: String(targetKp.knowledgeId),
+              },
+            });
+          }
         }
       });
     }
@@ -276,19 +373,28 @@ const initOrUpdateCharts = () => {
         formatter: (params: any) => {
           const item = Array.isArray(params) ? params[params.length - 1] : params;
           const idx = Number(item?.dataIndex ?? 0);
-          const raw = items[idx];
           const val = Number(item?.value ?? 0);
-          const status = val >= 80 ? '【已达标】' : '【待攻克】';
           const color = getBarColor(val);
-          const matLine = raw ? `<div style="font-size:11px;opacity:0.75;margin-top:2px;">${escapeHtml(raw.materialTitle)} · §${(raw.paragraphIndex ?? 0) + 1}</div>` : '';
-          return `<div style="font-family:serif;"><strong>${escapeHtml(raw?.knowledgeName || String(item?.name || ''))}</strong>${matLine}<div style="margin-top:4px;"><span style="font-size:12px;opacity:0.8;">掌握度：</span><strong style="color:${color}">${val}%</strong> ${status}</div><div style="font-size:11px;opacity:0.65;margin-top:2px;">点击柱条直达研习</div></div>`;
+
+          if (aggregated) {
+            const row = chRows[idx];
+            if (!row) return '';
+            return `<div style="font-family:serif;"><strong>第 ${row.chapterNo} 章 · ${row.fullTitle}</strong><div style="font-size:11px;opacity:0.8;margin-top:3px;">达标考点：${row.masteredCount} / ${row.totalCount}</div><div style="margin-top:3px;">章节平均掌握：<strong style="color:${color}">${row.avgScore}%</strong></div><div style="font-size:11px;opacity:0.7;margin-top:3px;">点击柱条下钻查看本章细粒度考点</div></div>`;
+          }
+
+          const raw = kpItems[idx];
+          const status = val >= 80 ? '【已达标】' : '【待攻克】';
+          const matLine = raw
+            ? `<div style="font-size:11px;opacity:0.75;margin-top:2px;">${formatChapterTitle(raw.materialTitle)} · §${(raw.paragraphIndex ?? 0) + 1}</div>`
+            : '';
+          return `<div style="font-family:serif;"><strong>${raw?.knowledgeName || item?.name}</strong>${matLine}<div style="margin-top:4px;">掌握度：<strong style="color:${color}">${val}%</strong> ${status}</div><div style="font-size:11px;opacity:0.65;margin-top:2px;">点击柱条直达原文研习</div></div>`;
         },
       },
       grid: {
         top: '16%',
         left: '2%',
         right: '6%',
-        bottom: needsZoom ? '22%' : '12%',
+        bottom: needsZoom ? '24%' : '14%',
         containLabel: true,
       },
       dataZoom: needsZoom
@@ -315,7 +421,7 @@ const initOrUpdateCharts = () => {
           fontFamily: 'serif',
           fontSize: 11,
           interval: 0,
-          rotate: names.length > 6 ? 18 : 0,
+          rotate: names.length > 5 ? 20 : 0,
           margin: 10,
         },
         axisLine: { lineStyle: { color: splitLineColor } },
@@ -343,7 +449,7 @@ const initOrUpdateCharts = () => {
           barMaxWidth: 34,
           barGap: '-100%',
           data: (scores.length > 0 ? scores : [0]).map((val) => {
-            if (items.length > 0 && val < 80) {
+            if (dataCount > 0 && val < 80) {
               return {
                 value: 80,
                 itemStyle: {
@@ -392,7 +498,7 @@ const initOrUpdateCharts = () => {
           },
         },
         {
-          name: '我的掌握率',
+          name: aggregated ? '章节掌握度' : '考点掌握度',
           type: 'bar',
           barMaxWidth: 34,
           data: (scores.length > 0 ? scores : [0]).map((val) => ({
@@ -402,7 +508,7 @@ const initOrUpdateCharts = () => {
               borderRadius: 0,
             },
             label: {
-              show: items.length > 0 && val >= 80,
+              show: dataCount > 0 && val >= 80,
               position: 'top',
               formatter: '{c}%',
               color: textColor,
@@ -465,7 +571,7 @@ const initOrUpdateCharts = () => {
       },
       series: [
         {
-          name: '知识点掌握分布',
+          name: '掌握分布',
           type: 'radar',
           data: [
             {
@@ -486,7 +592,6 @@ const initOrUpdateCharts = () => {
       ],
     };
     radarChartInstance.setOption(radarOption, true);
-    radarChartInstance.resize();
   }
 };
 
@@ -496,8 +601,8 @@ async function loadOverviewOnly() {
   loadError.value = null;
   try {
     overview.value = await getMasteryOverview({
-      courseId: selectedCourseId.value ?? undefined,
-      materialId: selectedMaterialId.value ?? undefined,
+      courseId: selectedBookId.value ?? undefined,
+      materialId: scopeMode.value === 'chapter' ? (selectedChapterId.value ?? undefined) : undefined,
     });
     await nextTick();
     initOrUpdateCharts();
@@ -533,38 +638,35 @@ async function loadInitialAnalytics() {
     const qCourseId = Number(route.query.courseId);
     const qMatId = Number(route.query.materialId);
 
-    // 统一优先级：URL 显式参数 -> 全局当前在读讲义 -> 全局当前课程 -> 全库总览
+    // 优先级：显式 URL 参数 -> 全局当前在读书籍（整书按章聚合视角） -> 全库总览
     if (qScope === 'all') {
       scopeMode.value = 'all';
-      selectedCourseId.value = null;
-      selectedMaterialId.value = null;
+      selectedBookId.value = null;
+      selectedChapterId.value = null;
     } else if (Number.isFinite(qMatId) && qMatId > 0) {
       const targetMat = allMaterials.value.find((m) => m.id === qMatId);
-      scopeMode.value = 'material';
-      selectedMaterialId.value = qMatId;
-      selectedCourseId.value = targetMat?.courseId ?? (Number.isFinite(qCourseId) && qCourseId > 0 ? qCourseId : null);
-      setActiveMaterial(qMatId, { courseId: selectedCourseId.value });
+      scopeMode.value = 'chapter';
+      selectedChapterId.value = qMatId;
+      selectedBookId.value = targetMat?.courseId ?? globalActiveBookId.value;
+      setActiveChapter(qMatId, { courseId: selectedBookId.value });
     } else if (Number.isFinite(qCourseId) && qCourseId > 0) {
-      scopeMode.value = 'course';
-      selectedCourseId.value = qCourseId;
-      selectedMaterialId.value = null;
-    } else if (globalActiveMaterialId.value && globalActiveMaterialId.value > 0) {
-      scopeMode.value = 'material';
-      selectedMaterialId.value = globalActiveMaterialId.value;
-      selectedCourseId.value = globalActiveMaterial.value?.courseId ?? globalActiveCourseId.value;
-    } else if (globalActiveCourseId.value && globalActiveCourseId.value > 0) {
-      scopeMode.value = 'course';
-      selectedCourseId.value = globalActiveCourseId.value;
-      selectedMaterialId.value = null;
+      scopeMode.value = 'book';
+      selectedBookId.value = qCourseId;
+      selectedChapterId.value = null;
+      setActiveBook(qCourseId);
+    } else if (globalActiveBookId.value && globalActiveBookId.value > 0) {
+      scopeMode.value = 'book';
+      selectedBookId.value = globalActiveBookId.value;
+      selectedChapterId.value = null;
     } else {
       scopeMode.value = 'all';
-      selectedCourseId.value = null;
-      selectedMaterialId.value = null;
+      selectedBookId.value = null;
+      selectedChapterId.value = null;
     }
 
     overview.value = await getMasteryOverview({
-      courseId: selectedCourseId.value ?? undefined,
-      materialId: selectedMaterialId.value ?? undefined,
+      courseId: selectedBookId.value ?? undefined,
+      materialId: scopeMode.value === 'chapter' ? (selectedChapterId.value ?? undefined) : undefined,
     });
     await nextTick();
     initOrUpdateCharts();
@@ -578,42 +680,44 @@ async function loadInitialAnalytics() {
 const switchAnalyticsScope = (mode: AnalyticsScopeMode) => {
   sound.playPaperRustle();
   scopeMode.value = mode;
-  if (mode === 'material' && globalActiveMaterialId.value) {
-    selectedMaterialId.value = globalActiveMaterialId.value;
-    selectedCourseId.value = globalActiveMaterial.value?.courseId ?? globalActiveCourseId.value;
-  } else if (mode === 'course' && (globalActiveCourse.value?.id || globalActiveCourseId.value)) {
-    selectedCourseId.value = globalActiveCourse.value?.id ?? globalActiveCourseId.value;
-    selectedMaterialId.value = null;
+  if (mode === 'book' && (activeBook.value?.id || globalActiveBookId.value)) {
+    selectedBookId.value = activeBook.value?.id ?? globalActiveBookId.value;
+    selectedChapterId.value = null;
+  } else if (mode === 'chapter' && globalActiveChapterId.value) {
+    selectedChapterId.value = globalActiveChapterId.value;
+    selectedBookId.value = globalActiveChapter.value?.courseId ?? globalActiveBookId.value;
   } else {
-    // 切换全库视角仅改变看板统计范围，不清空全局「当前在读」讲义
     scopeMode.value = 'all';
-    selectedCourseId.value = null;
-    selectedMaterialId.value = null;
+    selectedBookId.value = null;
+    selectedChapterId.value = null;
   }
   void loadOverviewOnly();
 };
 
-const handleCourseFilterChange = (val: string) => {
-  selectedCourseId.value = val ? Number(val) : null;
-  selectedMaterialId.value = null;
-  scopeMode.value = selectedCourseId.value !== null ? 'course' : 'all';
+const handleBookFilterChange = (val: string) => {
+  const bookId = val ? Number(val) : null;
+  selectedBookId.value = bookId;
+  selectedChapterId.value = null;
+  if (bookId !== null) {
+    scopeMode.value = 'book';
+    setActiveBook(bookId);
+  } else {
+    scopeMode.value = 'all';
+  }
   sound.playPaperRustle();
   void loadOverviewOnly();
 };
 
-const handleMaterialFilterChange = (val: string) => {
-  const matId = val ? Number(val) : null;
-  selectedMaterialId.value = matId;
-  if (matId !== null) {
-    const matched = allMaterials.value.find((m) => m.id === matId);
-    if (matched) {
-      selectedCourseId.value = matched.courseId;
-    }
-    scopeMode.value = 'material';
-    // 主动切换某本具体讲义时，同步更新全站当前在读讲义
-    setActiveMaterial(matId, { courseId: matched?.courseId ?? selectedCourseId.value });
+const handleChapterFilterChange = (val: string) => {
+  const chapterId = val ? Number(val) : null;
+  selectedChapterId.value = chapterId;
+  if (chapterId !== null) {
+    const matched = allMaterials.value.find((m) => m.id === chapterId);
+    if (matched) selectedBookId.value = matched.courseId;
+    scopeMode.value = 'chapter';
+    setActiveChapter(chapterId, { courseId: matched?.courseId ?? selectedBookId.value });
   } else {
-    scopeMode.value = selectedCourseId.value !== null ? 'course' : 'all';
+    scopeMode.value = selectedBookId.value !== null ? 'book' : 'all';
   }
   sound.playPaperRustle();
   void loadOverviewOnly();
@@ -650,14 +754,24 @@ watch(isAuthenticated, (authed) => {
   if (authed) void loadInitialAnalytics();
 });
 
-// 响应顶部 ActiveStudyBar 全局换书：自动切换到新讲义单卷分析视角
-watch(globalActiveMaterialId, (nextMatId) => {
-  if (!isAuthenticated.value || !nextMatId) return;
-  if (scopeMode.value === 'material' && selectedMaterialId.value === nextMatId) return;
-  const matched = allMaterials.value.find((m) => m.id === nextMatId);
-  scopeMode.value = 'material';
-  selectedMaterialId.value = nextMatId;
-  selectedCourseId.value = matched?.courseId ?? globalActiveCourseId.value;
+// 响应顶部 ActiveStudyBar 换书：立即切为新书的整书分析视角
+watch(globalActiveBookId, (nextBookId) => {
+  if (!isAuthenticated.value || !nextBookId) return;
+  if (scopeMode.value === 'book' && selectedBookId.value === nextBookId) return;
+  scopeMode.value = 'book';
+  selectedBookId.value = nextBookId;
+  selectedChapterId.value = null;
+  void loadOverviewOnly();
+});
+
+// 若当前正处于单章下钻模式，响应顶部 ActiveStudyBar 换章
+watch(globalActiveChapterId, (nextChId) => {
+  if (!isAuthenticated.value || !nextChId) return;
+  if (scopeMode.value !== 'chapter') return;
+  if (selectedChapterId.value === nextChId) return;
+  const matched = allMaterials.value.find((m) => m.id === nextChId);
+  selectedChapterId.value = nextChId;
+  selectedBookId.value = matched?.courseId ?? globalActiveBookId.value;
   void loadOverviewOnly();
 });
 
@@ -665,19 +779,13 @@ const goPracticeWeakPoint = (point?: MasteryDetailItem | { materialId?: number; 
   sound.playStampThud();
   showPlanModal.value = false;
   if (point && point.materialId) {
-    setActiveMaterial(point.materialId, { knowledgeId: point.knowledgeId ?? null });
+    setActiveChapter(point.materialId, { knowledgeId: point.knowledgeId ?? null });
     router.push({
       path: '/practice',
       query: {
         materialId: String(point.materialId),
         ...(point.knowledgeId ? { knowledgeId: String(point.knowledgeId) } : {}),
       },
-    });
-  } else if (selectedMaterialId.value) {
-    setActiveMaterial(selectedMaterialId.value);
-    router.push({
-      path: '/practice',
-      query: { materialId: String(selectedMaterialId.value) },
     });
   } else {
     router.push('/practice');
@@ -686,7 +794,7 @@ const goPracticeWeakPoint = (point?: MasteryDetailItem | { materialId?: number; 
 
 const goStudyPoint = (point: MasteryDetailItem) => {
   sound.playPaperRustle();
-  setActiveMaterial(point.materialId, { knowledgeId: point.knowledgeId });
+  setActiveChapter(point.materialId, { knowledgeId: point.knowledgeId });
   router.push({
     path: '/study',
     query: {
@@ -704,7 +812,7 @@ const openPlanModal = () => {
 
 <template>
   <div class="w-full flex-1 flex flex-col font-serif select-none p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-4 sm:space-y-5 transition-colors duration-200">
-    <!-- 未登录提示横条 -->
+    <!-- 未登录提示 -->
     <div
       v-if="!isAuthenticated"
       class="w-full rounded-none border border-theme-accent/50 bg-theme-card p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs"
@@ -715,10 +823,10 @@ const openPlanModal = () => {
         </div>
         <div>
           <h3 class="text-xs sm:text-sm font-serif font-bold text-theme-ink">
-            请先登录以查看后端实时掌握度统计看板
+            请先登录以查看整书与章节实时掌握度分析看板
           </h3>
           <p class="text-xs font-sans text-theme-secondary mt-0.5">
-            登录后自动聚合所有课程与讲义的掌握度分布、达标率与薄弱点清单。
+            登录后自动按书与章节聚合掌握度分布、达标率与薄弱点清单。
           </p>
         </div>
       </div>
@@ -746,7 +854,7 @@ const openPlanModal = () => {
       </button>
     </div>
 
-    <!-- 1. 页面标题栏 + 真实课程/资料动态筛选器 -->
+    <!-- 1. 标题栏 + 三视角切换 + 书/章筛选器 -->
     <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
       <div class="relative flex-1 min-h-[72px] rounded-none border border-theme-border/80 bg-theme-card px-5 py-3 flex items-center justify-between shadow-xs overflow-hidden">
         <div class="flex items-center gap-3 relative z-10 min-w-0">
@@ -756,10 +864,20 @@ const openPlanModal = () => {
 
           <div class="min-w-0 text-left">
             <h1 class="text-base sm:text-lg font-serif font-black tracking-tight text-text-1 truncate">
-              掌握度分析看板
+              {{
+                scopeMode === 'chapter' && currentScopedChapter
+                  ? `章节掌握度 · ${formatChapterTitle(currentScopedChapter.title)}`
+                  : currentScopedBook
+                    ? `整书掌握度 · 《${currentScopedBook.title}》`
+                    : '全库掌握度分析看板'
+              }}
             </h1>
             <p class="text-xs font-sans text-text-2 truncate">
-              实时查询 MySQL 知识点掌握明细，精准定位低于 80% 达标线的薄弱考点
+              {{
+                isChapterAggregatedView
+                  ? '按教材章节聚合统计掌握度，点击任意章节柱条即可下钻查看细粒度考点'
+                  : '单章细粒度考点诊断视图，点击考点柱条即可定位讲义原文'
+              }}
             </p>
           </div>
         </div>
@@ -774,63 +892,62 @@ const openPlanModal = () => {
         />
       </div>
 
-      <!-- 三视角一键切换 + 真实课程/资料动态筛选器 -->
+      <!-- 三视角分段按钮 + 书/章筛选 -->
       <div class="flex flex-wrap items-center gap-2 shrink-0">
-        <!-- 三视角分段按钮（默认聚焦当前在读讲义，切全库不破坏全局在读） -->
         <div
           v-if="isAuthenticated"
           class="inline-flex h-10 border border-theme-border/80 bg-theme-surface p-0.5 text-xs font-serif shrink-0"
         >
           <button
             type="button"
-            :disabled="!globalActiveMaterialId"
-            @click="switchAnalyticsScope('material')"
+            :disabled="!globalActiveBookId"
+            @click="switchAnalyticsScope('book')"
             class="px-2.5 h-full transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-            :class="scopeMode === 'material' ? 'bg-theme-accent text-theme-on-accent font-bold' : 'text-text-2 hover:text-text-1'"
-            title="聚焦全局当前在读讲义的掌握度"
+            :class="scopeMode === 'book' ? 'bg-theme-accent text-theme-on-accent font-bold' : 'text-text-2 hover:text-text-1'"
+            title="按章节聚合查看当前在读书籍的整体掌握度"
           >
-            当前在读讲义
+            整本书分析
           </button>
           <button
             type="button"
-            :disabled="!globalActiveCourse && !globalActiveCourseId"
-            @click="switchAnalyticsScope('course')"
+            :disabled="!globalActiveChapterId"
+            @click="switchAnalyticsScope('chapter')"
             class="px-2.5 h-full transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-            :class="scopeMode === 'course' ? 'bg-theme-accent text-theme-on-accent font-bold' : 'text-text-2 hover:text-text-1'"
-            title="汇总当前课程下全部讲义的掌握度"
+            :class="scopeMode === 'chapter' ? 'bg-theme-accent text-theme-on-accent font-bold' : 'text-text-2 hover:text-text-1'"
+            title="下钻查看当前章节的每一个知识点"
           >
-            当前课程
+            当前章节
           </button>
           <button
             type="button"
             @click="switchAnalyticsScope('all')"
             class="px-2.5 h-full transition-colors cursor-pointer"
             :class="scopeMode === 'all' ? 'bg-theme-accent text-theme-on-accent font-bold' : 'text-text-2 hover:text-text-1'"
-            title="查看全库所有课程与讲义总览（不改变当前在读讲义）"
+            title="汇总全库所有书籍与章节（不改变当前在读书籍）"
           >
             全库总览
           </button>
         </div>
 
         <select
-          :value="selectedCourseId ?? ''"
-          @change="handleCourseFilterChange(($event.target as HTMLSelectElement).value)"
+          :value="selectedBookId ?? ''"
+          @change="handleBookFilterChange(($event.target as HTMLSelectElement).value)"
           class="h-10 px-3 rounded-none border border-theme-border/80 bg-theme-card text-xs font-serif text-text-1 outline-none focus:border-brand max-w-44"
         >
-          <option value="" class="bg-theme-card text-text-1">全部课程 ({{ courses.length }})</option>
-          <option v-for="c in courses" :key="c.id" :value="c.id" class="bg-theme-card text-text-1">
-            {{ c.name }}
+          <option value="">全部书籍 ({{ books.length }})</option>
+          <option v-for="b in books" :key="b.id" :value="b.id">
+            《{{ b.title }}》 ({{ b.chapterCount }} 章)
           </option>
         </select>
 
         <select
-          :value="selectedMaterialId ?? ''"
-          @change="handleMaterialFilterChange(($event.target as HTMLSelectElement).value)"
-          class="h-10 px-3 rounded-none border border-theme-border/80 bg-theme-card text-xs font-serif text-text-1 outline-none focus:border-brand max-w-56"
+          :value="scopeMode === 'chapter' ? (selectedChapterId ?? '') : ''"
+          @change="handleChapterFilterChange(($event.target as HTMLSelectElement).value)"
+          class="h-10 px-3 rounded-none border border-theme-border/80 bg-theme-card text-xs font-serif text-text-1 outline-none focus:border-brand max-w-52"
         >
-          <option value="" class="bg-theme-card text-text-1">全部讲义 ({{ filteredMaterials.length }})</option>
-          <option v-for="m in filteredMaterials" :key="m.id" :value="m.id" class="bg-theme-card text-text-1">
-            {{ m.title }} ({{ m.knowledgeCount }} 考点)
+          <option value="">全书按章汇总 ({{ chaptersInSelectedBook.length }} 章)</option>
+          <option v-for="(ch, idx) in chaptersInSelectedBook" :key="ch.id" :value="ch.id">
+            {{ formatChapterNo(idx) }} · {{ formatChapterTitle(ch.title) }} ({{ ch.knowledgeCount }} 考点)
           </option>
         </select>
 
@@ -842,44 +959,38 @@ const openPlanModal = () => {
           title="重新统计"
         >
           <RefreshCw class="w-3.5 h-3.5 text-brand" :class="{ 'animate-spin': isLoading }" />
-          <span class="hidden sm:inline">刷新</span>
         </button>
       </div>
     </div>
 
     <!-- 2. 顶部 4 大真实核心指标卡 -->
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4 lg:gap-5">
-      <!-- 卡片 1：总体掌握率 -->
-      <div class="p-4 rounded-none border border-theme-border/80 bg-theme-card shadow-xs flex flex-col justify-between h-28 relative overflow-hidden group text-left">
+      <div class="p-4 rounded-none border border-theme-border/80 bg-theme-card shadow-xs flex flex-col justify-between h-28 text-left">
         <div class="flex items-center justify-between text-xs text-text-2 font-sans">
           <span class="flex items-center gap-1.5 font-serif font-bold text-text-1">
             <LayoutGrid class="w-3.5 h-3.5 text-brand" />
-            <span>总体平均掌握度</span>
+            <span>{{ scopeMode === 'chapter' ? '本章平均掌握度' : '整书平均掌握度' }}</span>
           </span>
-          <HelpCircle class="w-3.5 h-3.5 opacity-60 cursor-help" title="当前筛选范围内所有知识点掌握度算术均值" />
+          <HelpCircle class="w-3.5 h-3.5 opacity-60" title="当前范围内所有知识点掌握度算术均值" />
         </div>
-
         <div class="flex items-baseline gap-2">
           <span class="text-2xl sm:text-3xl font-serif font-black tracking-tight text-text-1">
             {{ averageMastery }}%
           </span>
         </div>
-
         <div class="text-xs text-text-3 font-sans truncate">
           覆盖 {{ overview.totalKnowledgeCount }} 个溯源知识点
         </div>
       </div>
 
-      <!-- 卡片 2：已掌握考点 -->
-      <div class="p-4 rounded-none border border-theme-border/80 bg-theme-card shadow-xs flex flex-col justify-between h-28 relative overflow-hidden group text-left">
+      <div class="p-4 rounded-none border border-theme-border/80 bg-theme-card shadow-xs flex flex-col justify-between h-28 text-left">
         <div class="flex items-center justify-between text-xs text-text-2 font-sans">
           <span class="flex items-center gap-1.5 font-serif font-bold text-text-1">
             <BookOpen class="w-3.5 h-3.5 text-brand" />
             <span>已达标考点</span>
           </span>
-          <HelpCircle class="w-3.5 h-3.5 opacity-60 cursor-help" title="掌握度达到 80% 及格线的知识点数" />
+          <HelpCircle class="w-3.5 h-3.5 opacity-60" title="掌握度达到 80% 及格线的知识点数" />
         </div>
-
         <div class="flex items-baseline gap-2">
           <span class="text-2xl sm:text-3xl font-serif font-black tracking-tight text-text-1">
             {{ overview.masteredCount }} / {{ overview.totalKnowledgeCount }}
@@ -888,86 +999,90 @@ const openPlanModal = () => {
             达标率 {{ passRateText }}%
           </span>
         </div>
-
         <div class="h-1.5 w-full bg-theme-border/30 rounded-none overflow-hidden">
-          <div
-            class="h-full bg-ok transition-all duration-500 rounded-none"
-            :style="{ width: `${Number(overview.passRate ?? 0)}%` }"
-          />
+          <div class="h-full bg-ok transition-all duration-500 rounded-none" :style="{ width: `${Number(overview.passRate ?? 0)}%` }" />
         </div>
       </div>
 
-      <!-- 卡片 3：待攻克薄弱点 -->
-      <div class="p-4 rounded-none border border-theme-border/80 bg-theme-card shadow-xs flex flex-col justify-between h-28 relative overflow-hidden group text-left">
+      <div class="p-4 rounded-none border border-theme-border/80 bg-theme-card shadow-xs flex flex-col justify-between h-28 text-left">
         <div class="flex items-center justify-between text-xs text-text-2 font-sans">
           <span class="flex items-center gap-1.5 font-serif font-bold text-text-1">
             <Target class="w-3.5 h-3.5 text-warn" />
             <span>薄弱待攻克</span>
           </span>
-          <HelpCircle class="w-3.5 h-3.5 opacity-60 cursor-help" title="当前掌握度低于 80% 的薄弱知识点数量" />
+          <HelpCircle class="w-3.5 h-3.5 opacity-60" title="掌握度低于 80% 的薄弱考点数量" />
         </div>
-
         <div class="flex items-baseline gap-2">
           <span class="text-2xl sm:text-3xl font-serif font-black tracking-tight text-warn">
             {{ overview.weakCount }}
           </span>
           <span class="text-xs font-sans text-text-2">项 (&lt;80%)</span>
         </div>
-
         <div class="text-xs text-text-3 font-sans truncate">
-          点击右侧薄弱点即可专项强化
+          点击右侧清单即可进入靶向强化
         </div>
       </div>
 
-      <!-- 卡片 4：资料与课程规模 -->
-      <div class="p-4 rounded-none border border-theme-border/80 bg-theme-card shadow-xs flex flex-col justify-between h-28 relative overflow-hidden group text-left">
+      <div class="p-4 rounded-none border border-theme-border/80 bg-theme-card shadow-xs flex flex-col justify-between h-28 text-left">
         <div class="flex items-center justify-between text-xs text-text-2 font-sans">
           <span class="flex items-center gap-1.5 font-serif font-bold text-text-1">
             <Layers class="w-3.5 h-3.5 text-brand" />
-            <span>纳入分析讲义</span>
+            <span>{{ scopeMode === 'chapter' ? '当前章节' : '纳入分析章节' }}</span>
           </span>
-          <HelpCircle class="w-3.5 h-3.5 opacity-60 cursor-help" title="当前课程筛选下的已入库学习资料数" />
+          <HelpCircle class="w-3.5 h-3.5 opacity-60" title="当前书籍下的有序讲义章节数量" />
         </div>
-
         <div class="flex items-baseline gap-2">
           <span class="text-2xl sm:text-3xl font-serif font-black tracking-tight text-text-1">
-            {{ selectedMaterialId ? 1 : filteredMaterials.length }}
+            {{ scopeMode === 'chapter' ? 1 : chaptersInSelectedBook.length }}
           </span>
-          <span class="text-xs font-sans text-text-2">份资料</span>
+          <span class="text-xs font-sans text-text-2">章</span>
         </div>
-
         <div class="text-xs text-text-3 font-sans truncate">
-          共归属 {{ courses.length }} 门课程体系
+          {{ currentScopedBook ? `《${currentScopedBook.title}》` : `全库共 ${books.length} 本书籍` }}
         </div>
       </div>
     </div>
 
-    <!-- 3. 中部核心区：7:5 栅格 (柱状图 + 薄弱点分析) -->
+    <!-- 3. 中部核心区：7:5 栅格 (按章聚合/单章下钻柱状图 + 薄弱点清单) -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-stretch">
-      <!-- 左侧 7 列：考点掌握情况柱状图 -->
       <div class="lg:col-span-7 p-4 sm:p-5 rounded-none border border-theme-border/80 bg-theme-card shadow-xs flex flex-col justify-between">
         <div>
           <div class="flex items-center justify-between flex-wrap gap-2 pb-2.5 border-b border-theme-border/50">
-            <h2 class="font-serif font-bold text-xs sm:text-sm text-text-1 tracking-wide flex items-center gap-1.5">
-              <BarChart3 class="w-4 h-4 text-brand" />
-              <span>考点掌握情况分布</span>
-              <span v-if="overview.items.length > 10" class="text-[11px] font-sans text-text-3 font-normal">
-                (支持下方滚动条横向拖动查看全部 {{ overview.items.length }} 项)
-              </span>
-            </h2>
+            <div class="flex items-center gap-2 min-w-0">
+              <button
+                v-if="scopeMode === 'chapter' && selectedBookId"
+                type="button"
+                @click="switchAnalyticsScope('book')"
+                class="px-2 py-0.5 text-[11px] border border-theme-accent/50 bg-theme-accent/10 text-theme-accent font-bold flex items-center gap-0.5 cursor-pointer hover:bg-theme-accent/20 shrink-0"
+              >
+                <ChevronLeft class="w-3 h-3" />
+                <span>返回整书按章视图</span>
+              </button>
 
-            <div class="flex items-center gap-3 text-xs font-sans">
-              <span class="flex items-center gap-1.5 text-text-1 font-medium">
-                <span class="inline-block w-2.5 h-2.5 rounded-none bg-ok" />
-                <span>达标 (≥80%)</span>
+              <h2 class="font-serif font-bold text-xs sm:text-sm text-text-1 tracking-wide flex items-center gap-1.5 truncate">
+                <BarChart3 class="w-4 h-4 text-brand shrink-0" />
+                <span>
+                  {{
+                    isChapterAggregatedView
+                      ? `各章节掌握度分布（共 ${chapterBarRows.length} 章 · 点击下钻）`
+                      : `本章细粒度考点分布（共 ${overview.items.length} 项 · 点击溯源）`
+                  }}
+                </span>
+              </h2>
+            </div>
+
+            <div class="flex items-center gap-3 text-xs font-sans shrink-0">
+              <span class="flex items-center gap-1 text-text-1">
+                <span class="inline-block w-2.5 h-2.5 bg-ok" />
+                <span>≥80%</span>
               </span>
-              <span class="flex items-center gap-1.5 text-text-2 font-medium">
-                <span class="inline-block w-2.5 h-2.5 rounded-none bg-warn" />
-                <span>巩固中</span>
+              <span class="flex items-center gap-1 text-text-2">
+                <span class="inline-block w-2.5 h-2.5 bg-warn" />
+                <span>巩固</span>
               </span>
-              <span class="flex items-center gap-1.5 text-text-2 font-medium">
-                <span class="inline-block w-2.5 h-2.5 rounded-none bg-bad" />
-                <span>薄弱 (&lt;60%)</span>
+              <span class="flex items-center gap-1 text-text-2">
+                <span class="inline-block w-2.5 h-2.5 bg-bad" />
+                <span>&lt;60%</span>
               </span>
             </div>
           </div>
@@ -976,7 +1091,7 @@ const openPlanModal = () => {
         </div>
       </div>
 
-      <!-- 右侧 5 列：薄弱点分析（真实 Top 5，点击直达专项强化） -->
+      <!-- 右侧 5 列：薄弱点清单 -->
       <div class="lg:col-span-5 p-4 sm:p-5 rounded-none border border-theme-border/80 bg-theme-card shadow-xs flex flex-col justify-between text-left">
         <div>
           <div class="flex items-center justify-between pb-2.5 border-b border-theme-border/50">
@@ -996,11 +1111,7 @@ const openPlanModal = () => {
           </div>
 
           <div v-if="topWeakPoints.length > 0" class="divide-y divide-theme-border/40 mt-1">
-            <div
-              v-for="point in topWeakPoints"
-              :key="point.knowledgeId"
-              class="py-3 space-y-2"
-            >
+            <div v-for="point in topWeakPoints" :key="point.knowledgeId" class="py-3 space-y-2">
               <div class="flex items-center justify-between gap-2">
                 <div class="flex items-center gap-2 min-w-0">
                   <span
@@ -1009,7 +1120,6 @@ const openPlanModal = () => {
                   >
                     {{ point.num }}
                   </span>
-
                   <span
                     @click="goStudyPoint(point)"
                     class="font-serif font-bold text-xs sm:text-sm text-text-1 hover:text-brand truncate cursor-pointer"
@@ -1058,7 +1168,7 @@ const openPlanModal = () => {
         <div class="pb-2.5 border-b border-theme-border/50 text-left flex items-center justify-between">
           <h2 class="font-serif font-bold text-xs sm:text-sm text-text-1 tracking-wide flex items-center gap-1.5">
             <Target class="w-4 h-4 text-brand" />
-            <span>{{ selectedMaterialId ? '单卷考点能力雷达图' : '多讲义综合掌握雷达图' }}</span>
+            <span>{{ isChapterAggregatedView ? '整书核心章节雷达图' : '本章考点能力雷达图' }}</span>
           </h2>
           <span class="text-[11px] font-sans text-text-3">动态聚合 Top 6 维度</span>
         </div>
@@ -1107,15 +1217,9 @@ const openPlanModal = () => {
               :class="{ 'cursor-pointer hover:bg-theme-surface/60': Boolean(sug.materialId) }"
             >
               <div class="flex items-center gap-2 min-w-0">
-                <CheckCircle2
-                  v-if="sug.status === 'completed'"
-                  class="w-4 h-4 shrink-0 text-ok fill-ok/10"
-                />
+                <CheckCircle2 v-if="sug.status === 'completed'" class="w-4 h-4 shrink-0 text-ok fill-ok/10" />
                 <Circle v-else class="w-4 h-4 shrink-0 text-text-3" />
-                <span
-                  class="font-serif font-medium truncate text-text-1"
-                  :class="{ 'opacity-70': sug.status === 'completed' }"
-                >
+                <span class="font-serif font-medium truncate text-text-1" :class="{ 'opacity-70': sug.status === 'completed' }">
                   {{ sug.title }}
                 </span>
               </div>
@@ -1137,28 +1241,20 @@ const openPlanModal = () => {
     </div>
 
     <!-- 5. 专属复习计划弹窗 -->
-    <div
-      v-if="showPlanModal"
-      class="dossier-modal-backdrop"
-      @click.self="showPlanModal = false"
-    >
+    <div v-if="showPlanModal" class="dossier-modal-backdrop" @click.self="showPlanModal = false">
       <div class="dossier-modal-dialog max-w-md p-6 space-y-4">
         <div class="flex items-center justify-between pb-3 border-b border-theme-border/60">
           <div class="flex items-center gap-2 text-brand font-bold text-sm">
             <Sparkles class="w-4 h-4" />
             <span>薄弱考点专属强化试炼</span>
           </div>
-          <button
-            type="button"
-            @click="showPlanModal = false"
-            class="p-1 text-text-3 hover:text-text-1 cursor-pointer"
-          >
+          <button type="button" @click="showPlanModal = false" class="p-1 text-text-3 hover:text-text-1 cursor-pointer">
             <X class="w-4 h-4" />
           </button>
         </div>
 
         <p class="text-xs text-text-2 font-sans leading-relaxed text-left">
-          系统已根据后端真实掌握度明细，在当前范围内聚合出 <strong>{{ overview.weakCount }}</strong> 处低于 80% 达标线的薄弱知识点。点击下方按钮将立即进入对应讲义的专项强化模式。
+          系统已根据真实掌握度数据，在当前范围内聚合出 <strong>{{ overview.weakCount }}</strong> 处低于 80% 达标线的薄弱知识点。点击下方按钮将直达对应章节的强化试炼。
         </p>
 
         <div class="p-3 rounded-none border border-theme-border/80 bg-theme-surface space-y-2 text-xs text-left">
@@ -1178,18 +1274,10 @@ const openPlanModal = () => {
         </div>
 
         <div class="pt-2 flex items-center justify-end gap-3">
-          <button
-            type="button"
-            @click="showPlanModal = false"
-            class="btn-dossier-secondary px-3.5 py-1.5"
-          >
+          <button type="button" @click="showPlanModal = false" class="btn-dossier-secondary px-3.5 py-1.5">
             稍后复习
           </button>
-          <button
-            type="button"
-            @click="goPracticeWeakPoint(topWeakPoints[0])"
-            class="btn-dossier-primary px-4 py-2"
-          >
+          <button type="button" @click="goPracticeWeakPoint(topWeakPoints[0])" class="btn-dossier-primary px-4 py-2">
             <span>立即进入靶向试炼</span>
             <ArrowRight class="w-3.5 h-3.5" />
           </button>

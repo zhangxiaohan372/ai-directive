@@ -25,7 +25,11 @@ import {
 } from './useMaterialExtractor';
 import { sound } from '../../utils/audio';
 import { useAuth } from '../../composables/useAuth';
-import { useStudyContext } from '../../composables/useStudyContext';
+import {
+  useStudyContext,
+  formatChapterTitle,
+  formatChapterNo,
+} from '../../composables/useStudyContext';
 import { createCourse, type CourseItem } from '../../api/courses';
 import {
   getMaterialDetail,
@@ -177,8 +181,11 @@ const selectedCourse = computed<CourseItem | null>(() => {
 });
 
 const courseMaterials = computed<MaterialSummary[]>(() => {
-  if (selectedCourseId.value === null) return existingMaterials.value;
-  return existingMaterials.value.filter((m) => m.courseId === selectedCourseId.value);
+  const list =
+    selectedCourseId.value === null
+      ? existingMaterials.value
+      : existingMaterials.value.filter((m) => m.courseId === selectedCourseId.value);
+  return [...list].sort((a, b) => a.id - b.id);
 });
 
 const persistedPoints = computed<KnowledgePointItem[]>(() => persistedDetail.value?.knowledgePoints || []);
@@ -257,7 +264,9 @@ async function syncWorkspaceForCourse(courseId: number | null, preserveCustomDra
     return;
   }
 
-  const matsInCourse = existingMaterials.value.filter((m) => m.courseId === courseId);
+  const matsInCourse = existingMaterials.value
+    .filter((m) => m.courseId === courseId)
+    .sort((a, b) => a.id - b.id);
   if (matsInCourse.length > 0) {
     inputSourceTab.value = 'existing';
     const preferredMat =
@@ -268,7 +277,7 @@ async function syncWorkspaceForCourse(courseId: number | null, preserveCustomDra
     resetToCleanDraft();
     inputSourceTab.value = 'upload';
     setActiveCourse(courseId, { autoSelectFirstMaterial: true });
-    statusNotice.value = `${courseLabel}尚无已入库讲义：请上传本地文件、粘贴正文，或切换「学术范本」体验后点击落库。`;
+    statusNotice.value = `《${targetCourse?.name || '本书'}》尚无已录入章节：请上传本地文件、粘贴正文，或切换「学术范本」后点击落库。`;
   }
 }
 
@@ -662,7 +671,14 @@ watch(isAuthenticated, (authed) => {
   if (authed) void loadWorkspaceMeta();
 });
 
-// 响应顶部 ActiveStudyBar 的全局换书：无未保存草稿时立即切换工坊展示该讲义
+// 响应顶部 ActiveStudyBar 切书（包括切到空书如《计算机网络》）
+watch(globalActiveCourseId, (nextBookId) => {
+  if (!isAuthenticated.value || !nextBookId) return;
+  if (selectedCourseId.value === nextBookId) return;
+  void syncWorkspaceForCourse(nextBookId, true);
+});
+
+// 响应顶部 ActiveStudyBar 换章：无未保存草稿时立即切换工坊展示该章
 watch(globalActiveMaterialId, (nextMatId) => {
   if (!isAuthenticated.value || !nextMatId) return;
   if (hasCustomDraft.value && !isPersistedMode.value) return;
@@ -739,17 +755,17 @@ watch(globalActiveMaterialId, (nextMatId) => {
       <StudyBookChassis :isDark="isDark">
         <!-- 左页眉 -->
         <template #left-header>
-          <span class="text-xs font-serif font-bold text-theme-ink tracking-wide">文献录入与课程归档</span>
+          <span class="text-xs font-serif font-bold text-theme-ink tracking-wide">书籍章节录入与归档</span>
           <span class="text-[11px] text-theme-muted font-mono">{{ docContentInput.length }} 字</span>
         </template>
 
         <!-- 左页主体 -->
         <template #left>
           <div class="space-y-3 text-left">
-            <!-- 所属课程下拉框 + 快捷新建课程（切换即自动联动左右两页与该课讲义列表） -->
+            <!-- 所属书籍下拉框 + 快捷新建书籍 -->
             <div class="space-y-1">
               <div class="flex items-center justify-between">
-                <label class="text-xs font-bold text-theme-ink">所属课程</label>
+                <label class="text-xs font-bold text-theme-ink">所属书籍</label>
                 <button
                   v-if="isAuthenticated"
                   type="button"
@@ -757,7 +773,7 @@ watch(globalActiveMaterialId, (nextMatId) => {
                   class="text-[11px] text-theme-accent hover:underline cursor-pointer flex items-center gap-0.5"
                 >
                   <Plus class="w-3 h-3" />
-                  <span>{{ showQuickCourseForm ? '收起新建' : '快捷新建课程' }}</span>
+                  <span>{{ showQuickCourseForm ? '收起新建' : '快捷新建书籍' }}</span>
                 </button>
               </div>
 
@@ -766,18 +782,18 @@ watch(globalActiveMaterialId, (nextMatId) => {
                 @change="handleCourseSelectChange"
                 class="w-full px-2.5 py-1.5 text-xs font-serif rounded-none border border-theme-border bg-theme-surface text-theme-ink outline-none focus:border-theme-accent"
               >
-                <option v-if="sortedCourses.length === 0" value="">默认课程（登录后可选择或新建）</option>
+                <option v-if="sortedCourses.length === 0" value="">默认书籍（登录后可选择或新建）</option>
                 <option v-for="c in sortedCourses" :key="c.id" :value="c.id">
-                  {{ c.name }} ({{ courseMaterialCountMap.get(c.id) || 0 }} 份讲义)
+                  《{{ c.name }}》 ({{ courseMaterialCountMap.get(c.id) || 0 }} 章)
                 </option>
               </select>
 
-              <!-- 快捷新建课程内联输入 -->
+              <!-- 快捷新建书籍内联输入 -->
               <div v-if="showQuickCourseForm" class="flex items-center gap-1.5 pt-1">
                 <input
                   v-model="quickCourseName"
                   type="text"
-                  placeholder="输入新课程名称..."
+                  placeholder="输入新书籍名称..."
                   @keyup.enter="handleQuickCreateCourse"
                   class="flex-1 px-2 py-1 text-xs rounded-none border border-theme-accent/60 bg-theme-surface text-theme-ink outline-none"
                 />
@@ -792,9 +808,9 @@ watch(globalActiveMaterialId, (nextMatId) => {
               </div>
             </div>
 
-            <!-- 录入来源切换 -->
+            <!-- 章节来源切换 -->
             <div class="flex items-center justify-between gap-2">
-              <span class="text-xs font-bold text-theme-ink shrink-0">文献来源</span>
+              <span class="text-xs font-bold text-theme-ink shrink-0">章节操作</span>
               <div class="flex items-center gap-1 text-xs">
                 <button
                   type="button"
@@ -802,7 +818,7 @@ watch(globalActiveMaterialId, (nextMatId) => {
                   :class="inputSourceTab === 'upload' ? 'border-theme-accent bg-theme-accent text-theme-on-accent font-bold' : 'border-theme-border text-theme-muted hover:text-theme-ink'"
                   @click="switchSourceTab('upload')"
                 >
-                  本地上传
+                  新增章节
                 </button>
                 <button
                   type="button"
@@ -819,7 +835,7 @@ watch(globalActiveMaterialId, (nextMatId) => {
                   :class="inputSourceTab === 'existing' ? 'border-theme-accent bg-theme-accent text-theme-on-accent font-bold' : 'border-theme-border text-theme-muted hover:text-theme-ink'"
                   @click="switchSourceTab('existing')"
                 >
-                  该课讲义 ({{ courseMaterials.length }})
+                  本书章节 ({{ courseMaterials.length }})
                 </button>
               </div>
             </div>
@@ -854,9 +870,9 @@ watch(globalActiveMaterialId, (nextMatId) => {
                   @change="handleExistingSelectChange"
                   class="flex-1 px-2.5 py-1.5 text-xs font-serif rounded-none border border-theme-border bg-theme-surface text-theme-ink outline-none focus:border-theme-accent"
                 >
-                  <option value="">请选择该课程下的已入库讲义...</option>
-                  <option v-for="m in courseMaterials" :key="m.id" :value="m.id">
-                    #{{ m.id }} · {{ m.title }} ({{ m.knowledgeCount }} 考点)
+                  <option value="">请选择本书已入库章节...</option>
+                  <option v-for="(m, idx) in courseMaterials" :key="m.id" :value="m.id">
+                    {{ formatChapterNo(idx) }} · {{ formatChapterTitle(m.title) }} ({{ m.knowledgeCount }} 考点)
                   </option>
                 </select>
                 <button

@@ -3,7 +3,7 @@ import { listCourses, type CourseItem } from '../api/courses';
 import { listMaterials, type MaterialSummary } from '../api/materials';
 
 export const STUDY_CONTEXT_STORAGE_PREFIX = 'doculearn_study_context_v1';
-const MAX_RECENT_MATERIALS = 6;
+const MAX_RECENT_MATERIALS = 12;
 
 export interface PersistedStudyContext {
   userId: string;
@@ -14,7 +14,41 @@ export interface PersistedStudyContext {
   updatedAt: number;
 }
 
-// ── 模块级全局单例状态（与 useAuth / useTheme 保持一致架构） ──
+/**
+ * 书籍聚合模型（前端概念：一门课程 t_course = 一本书，其下多份 t_material = 书内章节）
+ */
+export interface StudyBookSummary {
+  id: number;
+  title: string;
+  description: string;
+  /** 按 id 正序排列的有序章节目录 */
+  chapters: MaterialSummary[];
+  chapterCount: number;
+  totalWordCount: number;
+  totalKnowledgeCount: number;
+  /** 按各章考点数加权计算的整书综合掌握度 (0-100) */
+  masteryRate: number;
+}
+
+/**
+ * 清洗书内章节短标题：去掉书名号及重复课件前缀，让书内目录更像教材目录
+ */
+export function formatChapterTitle(rawTitle: string): string {
+  const cleaned = String(rawTitle || '')
+    .trim()
+    .replace(/^《+/, '')
+    .replace(/》+$/, '')
+    .replace(/^设计模式课件\s*[·・\-—]\s*/, '')
+    .replace(/^软件体系结构与设计模式\s*[·・\-—]\s*/, '')
+    .trim();
+  return cleaned || String(rawTitle || '').trim();
+}
+
+export function formatChapterNo(index: number): string {
+  return String(index + 1).padStart(2, '0');
+}
+
+// ── 模块级全局单例状态 ──
 const boundUserId = ref<string | null>(null);
 const courses = ref<CourseItem[]>([]);
 const materials = ref<MaterialSummary[]>([]);
@@ -31,6 +65,10 @@ let inflightCatalogPromise: Promise<void> | null = null;
 
 function storageKeyFor(userId: string): string {
   return `${STUDY_CONTEXT_STORAGE_PREFIX}:${userId}`;
+}
+
+function sortChaptersNaturally(list: MaterialSummary[]): MaterialSummary[] {
+  return [...list].sort((a, b) => a.id - b.id);
 }
 
 function readPersistedContext(userId: string): PersistedStudyContext | null {
@@ -76,33 +114,29 @@ function persistContext() {
   try {
     localStorage.setItem(storageKeyFor(boundUserId.value), JSON.stringify(payload));
   } catch {
-    // 忽略浏览器隐私模式配额异常
+    // 忽略隐私模式配额异常
   }
 }
 
 export function pickDefaultMaterial(list: MaterialSummary[]): MaterialSummary | null {
   if (list.length === 0) return null;
-  const inProgress = list.find(
+  const ordered = sortChaptersNaturally(list);
+  const inProgress = ordered.find(
     (m) => m.knowledgeCount > 0 && Number(m.masteryRate ?? 0) > 0 && Number(m.masteryRate ?? 0) < 100
   );
   if (inProgress) return inProgress;
-
-  const sortedByDensity = [...list].sort(
-    (a, b) => (b.knowledgeCount || 0) - (a.knowledgeCount || 0) || (b.wordCount || 0) - (a.wordCount || 0)
-  );
-  return sortedByDensity[0] || list[0] || null;
+  return ordered.find((m) => m.knowledgeCount > 0) || ordered[0] || null;
 }
 
 function reconcileActiveSelection() {
   const matMap = new Map(materials.value.map((m) => [m.id, m]));
   const courseSet = new Set(courses.value.map((c) => c.id));
 
-  // 清理已失效的历史最近记录
   recentMaterialIds.value = recentMaterialIds.value
     .filter((id) => matMap.has(id))
     .slice(0, MAX_RECENT_MATERIALS);
 
-  // 1. 当前讲义仍有效 -> 强制对齐其所属课程
+  // 1. 当前章节仍有效 -> 强制对齐其所属书籍
   if (activeMaterialId.value !== null && matMap.has(activeMaterialId.value)) {
     const matched = matMap.get(activeMaterialId.value)!;
     activeCourseId.value = matched.courseId;
@@ -113,12 +147,16 @@ function reconcileActiveSelection() {
     return;
   }
 
-  // 2. 当前讲义已失效，但当前课程仍存在（包括用户主动切到了空课程如计算机网络）
+  // 2. 当前书籍仍存在（含空书如计算机网络）
   if (activeCourseId.value !== null && courseSet.has(activeCourseId.value)) {
-    const inCourse = materials.value.filter((m) => m.courseId === activeCourseId.value);
-    if (inCourse.length > 0) {
-      const recentInCourse = recentMaterialIds.value.find((id) => matMap.get(id)?.courseId === activeCourseId.value);
-      activeMaterialId.value = recentInCourse ?? inCourse[0].id;
+    const inBook = sortChaptersNaturally(
+      materials.value.filter((m) => m.courseId === activeCourseId.value)
+    );
+    if (inBook.length > 0) {
+      const recentInBook = recentMaterialIds.value.find(
+        (id) => matMap.get(id)?.courseId === activeCourseId.value
+      );
+      activeMaterialId.value = recentInBook ?? inBook[0].id;
     } else {
       activeMaterialId.value = null;
     }
@@ -127,7 +165,7 @@ function reconcileActiveSelection() {
     return;
   }
 
-  // 3. 若历史最近列表仍有有效讲义，优先恢复最近一本
+  // 3. 尝试从最近阅读历史恢复
   if (recentMaterialIds.value.length > 0) {
     const recentMat = matMap.get(recentMaterialIds.value[0])!;
     activeMaterialId.value = recentMat.id;
@@ -137,7 +175,7 @@ function reconcileActiveSelection() {
     return;
   }
 
-  // 4. 首次访问或数据重置 -> 兜底挑选推荐默认讲义
+  // 4. 首次访问兜底：优先选中第一章（自然正序）
   const fallback = pickDefaultMaterial(materials.value);
   if (fallback) {
     activeMaterialId.value = fallback.id;
@@ -204,7 +242,7 @@ async function ensureCatalog(force = false): Promise<void> {
       setCatalogSnapshot(courseList, materialList);
     })
     .catch((err: any) => {
-      catalogError.value = err?.message || '同步全局课程与讲义目录失败';
+      catalogError.value = err?.message || '同步全局书籍与章节目录失败';
       throw err;
     })
     .finally(() => {
@@ -272,19 +310,20 @@ function setActiveCourse(
 
   const autoSelect = options?.autoSelectFirstMaterial !== false;
   if (autoSelect) {
-    const matsInCourse = materials.value.filter((m) => m.courseId === courseId);
-    if (matsInCourse.length > 0) {
+    const chaptersInBook = sortChaptersNaturally(
+      materials.value.filter((m) => m.courseId === courseId)
+    );
+    if (chaptersInBook.length > 0) {
       const recentMatch = recentMaterialIds.value.find((id) =>
-        matsInCourse.some((m) => m.id === id)
+        chaptersInBook.some((m) => m.id === id)
       );
-      const nextId = recentMatch ?? matsInCourse[0].id;
+      const nextId = recentMatch ?? chaptersInBook[0].id;
       activeMaterialId.value = nextId;
       recentMaterialIds.value = [
         nextId,
         ...recentMaterialIds.value.filter((id) => id !== nextId),
       ].slice(0, MAX_RECENT_MATERIALS);
     } else {
-      // 目标课程为空（如刚创建的空课程），显式置空当前讲义，避免跨课错位
       activeMaterialId.value = null;
     }
   }
@@ -306,7 +345,7 @@ function upsertMaterial(summary: MaterialSummary) {
   if (idx >= 0) {
     materials.value = materials.value.map((m) => (m.id === summary.id ? summary : m));
   } else {
-    materials.value = [summary, ...materials.value];
+    materials.value = [...materials.value, summary];
   }
 }
 
@@ -315,6 +354,55 @@ function resetStudyContext() {
 }
 
 export function useStudyContext() {
+  // 聚合为以「书（Course）」为单位的实体藏书列表，每本书内部按自然章节序（id ASC）排列
+  const books = computed<StudyBookSummary[]>(() => {
+    const grouped = new Map<number, MaterialSummary[]>();
+    for (const m of materials.value) {
+      const arr = grouped.get(m.courseId);
+      if (arr) arr.push(m);
+      else grouped.set(m.courseId, [m]);
+    }
+
+    return courses.value
+      .map((c) => {
+        const chapters = sortChaptersNaturally(grouped.get(c.id) || []);
+        const totalWordCount = chapters.reduce((sum, m) => sum + Number(m.wordCount || 0), 0);
+        const totalKnowledgeCount = chapters.reduce(
+          (sum, m) => sum + Number(m.knowledgeCount || 0),
+          0
+        );
+        let masteryRate = 0;
+        if (totalKnowledgeCount > 0) {
+          const weightedSum = chapters.reduce(
+            (sum, m) => sum + Number(m.masteryRate || 0) * Number(m.knowledgeCount || 0),
+            0
+          );
+          masteryRate = Math.round(weightedSum / totalKnowledgeCount);
+        } else if (chapters.length > 0) {
+          masteryRate = Math.round(
+            chapters.reduce((sum, m) => sum + Number(m.masteryRate || 0), 0) / chapters.length
+          );
+        }
+
+        return {
+          id: c.id,
+          title: c.name,
+          description: c.description || '',
+          chapters,
+          chapterCount: chapters.length,
+          totalWordCount,
+          totalKnowledgeCount,
+          masteryRate,
+        };
+      })
+      .sort(
+        (a, b) =>
+          b.chapterCount - a.chapterCount ||
+          b.totalKnowledgeCount - a.totalKnowledgeCount ||
+          a.id - b.id
+      );
+  });
+
   const activeMaterial = computed<MaterialSummary | null>(() => {
     if (activeMaterialId.value === null) return null;
     return materials.value.find((m) => m.id === activeMaterialId.value) || null;
@@ -326,10 +414,30 @@ export function useStudyContext() {
     return courses.value.find((c) => c.id === resolvedCourseId) || null;
   });
 
-  const materialsInActiveCourse = computed<MaterialSummary[]>(() => {
-    const cid = activeCourse.value?.id ?? activeCourseId.value;
-    if (cid === null) return materials.value;
-    return materials.value.filter((m) => m.courseId === cid);
+  const activeBook = computed<StudyBookSummary | null>(() => {
+    const resolvedId = activeMaterial.value?.courseId ?? activeCourseId.value;
+    if (resolvedId === null) return null;
+    return books.value.find((b) => b.id === resolvedId) || null;
+  });
+
+  const chaptersInActiveBook = computed<MaterialSummary[]>(() => {
+    return activeBook.value?.chapters || [];
+  });
+
+  const activeChapterIndex = computed<number>(() => {
+    if (!activeMaterialId.value) return -1;
+    return chaptersInActiveBook.value.findIndex((c) => c.id === activeMaterialId.value);
+  });
+
+  const prevChapter = computed<MaterialSummary | null>(() => {
+    const idx = activeChapterIndex.value;
+    return idx > 0 ? chaptersInActiveBook.value[idx - 1] : null;
+  });
+
+  const nextChapter = computed<MaterialSummary | null>(() => {
+    const idx = activeChapterIndex.value;
+    if (idx < 0 || idx >= chaptersInActiveBook.value.length - 1) return null;
+    return chaptersInActiveBook.value[idx + 1];
   });
 
   const recentMaterials = computed<MaterialSummary[]>(() => {
@@ -351,16 +459,27 @@ export function useStudyContext() {
     boundUserId,
     courses,
     materials,
+    books,
     catalogLoaded,
     isCatalogLoading,
     catalogError,
+    // 兼容旧字段名
     activeCourseId,
     activeMaterialId,
     activeKnowledgeId,
     recentMaterialIds,
     activeMaterial,
     activeCourse,
-    materialsInActiveCourse,
+    materialsInActiveCourse: chaptersInActiveBook,
+    // 书籍 -> 章节 语义化别名
+    activeBookId: activeCourseId,
+    activeBook,
+    activeChapterId: activeMaterialId,
+    activeChapter: activeMaterial,
+    chaptersInActiveBook,
+    activeChapterIndex,
+    prevChapter,
+    nextChapter,
     recentMaterials,
     courseNameMap,
     bindUser,
@@ -369,6 +488,8 @@ export function useStudyContext() {
     setCatalogSnapshot,
     setActiveMaterial,
     setActiveCourse,
+    setActiveBook: setActiveCourse,
+    setActiveChapter: setActiveMaterial,
     upsertCourse,
     upsertMaterial,
     resetStudyContext,
