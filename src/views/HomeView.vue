@@ -2,23 +2,28 @@
 import { useRouter } from 'vue-router';
 import HomePortal from './Home/HomePortal.vue';
 import { useTheme } from '../composables/useTheme';
-import { useGameState } from '../composables/useGameState';
 
 const router = useRouter();
 const { themeMode, toggleTheme } = useTheme();
-const { handleStartSinglePlayer } = useGameState();
 
-const onStartSinglePlayer = () => {
-  handleStartSinglePlayer();
-  router.push('/game');
+const onStartSinglePlayer = (materialId?: number) => {
+  if (materialId !== undefined && materialId !== null) {
+    router.push({ path: '/study', query: { materialId: String(materialId) } });
+  } else {
+    router.push('/study');
+  }
 };
 
 const onOpenLobby = () => {
   router.push('/lobby');
 };
 
-const onOpenStudio = () => {
-  router.push('/studio');
+const onOpenStudio = (materialId?: number) => {
+  if (materialId !== undefined && materialId !== null) {
+    router.push({ path: '/studio', query: { materialId: String(materialId) } });
+  } else {
+    router.push('/studio');
+  }
 };
 </script>
 

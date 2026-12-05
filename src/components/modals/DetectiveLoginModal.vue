@@ -36,11 +36,13 @@ const emit = defineEmits<{
 
 const {
   currentUser,
+  isAuthenticated,
   is401Expired,
   expiredReason,
   isLoginModalOpen,
   loginWithCredentials,
   registerUser,
+  logout,
   closeLogin,
 } = useAuth();
 
@@ -59,11 +61,12 @@ const isMuted = ref(sound.getIsMuted());
 
 const fillDemoAccount = () => {
   sound.playPaperRustle();
-  badgeInput.value = 'demo_student';
+  authMode.value = 'login';
+  badgeInput.value = 'admin';
   passcodeInput.value = '123456';
-  nicknameInput.value = '研习生 · 墨白';
+  nicknameInput.value = '管理员 · 研习档案';
   errorMessage.value = '';
-  successMessage.value = '已填入演示学员凭证，点击下方按钮即可登录！';
+  successMessage.value = '已填入预置账号 (admin / 123456)，点击下方按钮即可接入真实 MySQL 资料库！';
 };
 
 const isDark = computed(() => props.themeMode === 'dark');
@@ -317,6 +320,24 @@ const handleSubmit = async () => {
                 </p>
               </div>
 
+              <!-- 当前已登录身份状态条（支持退出登录或切换账号） -->
+              <div
+                v-if="isAuthenticated && currentUser && !is401Expired"
+                class="mb-3 p-2.5 rounded-none border border-ok/40 bg-ok-bg/60 text-theme-ink text-xs flex items-center justify-between gap-2"
+              >
+                <div class="flex items-center gap-2 min-w-0">
+                  <CheckCircle2 class="w-4 h-4 shrink-0 text-ok" />
+                  <span class="truncate">当前已登录：<strong>{{ currentUser.name }}</strong> ({{ currentUser.badgeNo }})</span>
+                </div>
+                <button
+                  type="button"
+                  @click="logout()"
+                  class="px-2 py-0.5 rounded-none border border-theme-border-strong bg-theme-card text-theme-accent hover:bg-theme-accent hover:text-theme-on-accent transition-colors cursor-pointer shrink-0 font-bold"
+                >
+                  退出登录
+                </button>
+              </div>
+
               <!-- 401 会话失效提示 -->
               <div
                 v-if="is401Expired"
@@ -442,15 +463,15 @@ const handleSubmit = async () => {
             <!-- 底栏提示 -->
             <div class="pt-5 mt-4 border-t border-dashed border-theme-border-strong">
               <div class="flex items-center justify-between text-xs font-serif flex-wrap gap-2 min-h-12 text-theme-secondary">
-                <span>演示体验：可直接使用预设学者账号快速进入</span>
+                <span>真实库账号：admin / 123456（含全套设计模式讲义）</span>
                 <button
                   type="button"
                   @click="fillDemoAccount"
                   class="inline-flex items-center gap-1.5 px-3 py-1 rounded-none border border-theme-accent/50 bg-theme-accent/10 text-theme-accent transition-all cursor-pointer font-bold shadow-2xs hover:bg-theme-accent/20 active:scale-98"
-                  title="点击一键填入演示学员账号信息"
+                  title="点击一键填入预置账号 admin / 123456"
                 >
                   <Sparkles class="w-3.5 h-3.5" />
-                  <span>演示学员：一键填入</span>
+                  <span>一键填入 admin</span>
                 </button>
               </div>
             </div>

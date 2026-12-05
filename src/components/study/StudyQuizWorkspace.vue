@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { ref, computed, nextTick, onMounted } from 'vue';
-import { useRouter } from 'vue-router';
+import { ref, computed, nextTick, onMounted, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import {
-  BookOpen,
   Check,
   CheckCircle2,
   ChevronLeft,
@@ -10,293 +9,243 @@ import {
   RotateCcw,
   Send,
   X,
-  Target,
-  BarChart3,
   Star,
-  Maximize2,
   Flame,
   ArrowRight,
   AlertCircle,
+  Lock,
+  RefreshCw,
+  BookOpen,
 } from 'lucide-vue-next';
 import AnswerSheetCard, { type AnswerItemStatus } from './AnswerSheetCard.vue';
 import KnowledgeTree, { type KnowledgeNode } from './KnowledgeTree.vue';
+import SourceQuoteBlock from './SourceQuoteBlock.vue';
+import VerifyStatusRow from './VerifyStatusRow.vue';
 import StudyBookChassis from '../common/StudyBookChassis.vue';
 import KaTeXFormula from '../common/KaTeXFormula.vue';
+import { buildQuestionsFromMaterial, type StudyQuestionItem } from './questionBuilder';
 import { sound } from '../../utils/audio';
-import { verifyGrounding } from '../../api/academic';
+import { useAuth } from '../../composables/useAuth';
+import { verifyGrounding, type VerifyGroundingResponse } from '../../api/academic';
+import {
+  listMaterials,
+  getMaterialDetail,
+  type MaterialDetail,
+  type MaterialSummary,
+  type MaterialParagraphItem,
+} from '../../api/materials';
+import { recordQuizMastery, deleteMastery } from '../../api/mastery';
 
-const router = useRouter();
-
-interface ParagraphItem {
-  index: number;
-  title: string;
-  content: string;
-  tag: string;
-  knowledgeSummary: string;
-}
-
-interface QuestionItem {
-  id: number;
-  type: 'choice';
-  knowledgeId: string;
-  knowledgeTitle: string;
-  title: string;
-  options: string[];
-  correctOption: number;
-  paragraphIndex: number;
-  quote: string;
-  confidence: number;
-  explanation: string;
-}
-
-const props = defineProps<{
-  themeMode?: 'dark' | 'light';
-}>();
+const props = withDefaults(
+  defineProps<{
+    themeMode?: 'dark' | 'light';
+    weakOnly?: boolean;
+    materialId?: number | null;
+    initialKnowledgeId?: number | null;
+  }>(),
+  {
+    themeMode: 'dark',
+    weakOnly: false,
+    materialId: null,
+    initialKnowledgeId: null,
+  }
+);
 
 const emit = defineEmits<{
   (e: 'backToLibrary'): void;
+  (e: 'masteryUpdated', payload: { knowledgeId: number; masteryScore: number }): void;
 }>();
 
+const route = useRoute();
+const router = useRouter();
+const { isAuthenticated, openLogin } = useAuth();
 const isDark = computed(() => props.themeMode === 'dark');
 
-// ── 讲义资料原文段落数据（与知识点精解卡片对齐） ──
-const DEFAULT_PARAGRAPHS: ParagraphItem[] = [
-  {
-    index: 1,
-    title: '§ 1. 数列极限定义与 ε-N 语言',
-    content:
-      '设有数列 $\{x_n\}$ 及常数 $a$。若对任意给定的正数 $\\varepsilon$，总存在自然数 $N$，使得当 $n > N$ 时，不等式 $|x_n - a| < \\varepsilon$ 恒成立，则称常数 $a$ 为数列 $\{x_n\}$ 当 $n \\to \\infty$ 时的极限，记作 $\\lim_{n \\to \\infty} x_n = a$。此即经典数学分析之奠基柯西精义。$N$ 的存在性依赖于 $\\varepsilon$，但不唯一。',
-    tag: '基础概念',
-    knowledgeSummary: '函数是描述输入与输出关系的基本工具，ε-N 语言刻画了无限逼近趋势。',
-  },
-  {
-    index: 2,
-    title: '§ 2. 极限的唯一性与局部保号性',
-    content:
-      '若数列 $\{x_n\}$ 的极限存在，则其极限必然唯一。进一步地，若 $\\lim_{n \\to \\infty} x_n = a > 0$，则对任意满足 $0 < r < a$ 的常数 $r$，必存在正整数 $N$，当 $n > N$ 时恒有 $x_n > r > 0$。保号性是构造分析学反证推导与不等式放缩的关键利器，但需注意逆命题不成立（例如 $x_n = \\frac{1}{n} > 0$ 但极限为 $0$）。',
-    tag: '核心定理',
-    knowledgeSummary: '极限局部保号性是构造分析学反证推导与不等式放缩的关键利器。',
-  },
-  {
-    index: 3,
-    title: '§ 3. 单调有界准则与收敛充要性',
-    content:
-      '任何单调递增且有上界的实数列必有极限；同理，单调递减且有下界的实数列必有极限。该准则的数学本质在于实数完备性公理中的确界存在定理。该准则的巨大实用价值在于：无需预先获知极限的具体取值，即可严格论证其存在性。',
-    tag: '存在性判定',
-    knowledgeSummary: '单调有界准则无需获知极限具体数值，即可严格断定极限的存在性。',
-  },
-  {
-    index: 4,
-    title: '§ 4. 柯西审敛原理 (Cauchy Criterion)',
-    content:
-      '数列 $\{x_n\}$ 收敛的充分必要条件为：对于任意给定的 $\\varepsilon > 0$，存在正整数 $N$，使得当所有 $n, m > N$ 时，均有 $|x_n - x_m| < \\varepsilon$。柯西审敛原理彻底摆脱了对先验极限常数 $a$ 的依赖，将分析学建立在数列自身内部项间距无限趋近的严密基石之上。',
-    tag: '完备性等价',
-    knowledgeSummary: '柯西准则彻底摆脱对外在常数的依赖，建立在内部自洽逼近基石之上。',
-  },
-  {
-    index: 5,
-    title: '§ 5. 函数连续性与介值定理',
-    content:
-      '设函数 $f(x)$ 在闭区间 $[a, b]$ 上连续，且端点异号 $f(a) \\cdot f(b) < 0$，则在开区间 $(a, b)$ 内至少存在一点 $\\xi$，使得 $f(\\xi) = 0$。此即波尔查诺-柯西零点存在定理。其严密证明直接根植于区间套定理与柯西收敛准则，奠定了非线性方程求根与二分逼近法的理论基础。',
-    tag: '应用推导',
-    knowledgeSummary: '闭区间连续函数端点异号必有零点，奠定非线性方程求根与二分法基础。',
-  },
-  {
-    index: 6,
-    title: '§ 6. 一致连续性与康托尔定理',
-    content:
-      '若函数在闭区间 $[a, b]$ 上连续，则其必在该区间上一致连续。一致连续要求全区间共享同一个 $\\delta(\\varepsilon)$，消除了局部因振荡或导数无限陡峭导致的发散风险，是黎曼积分可积性的基本前提。',
-    tag: '深化拓扑',
-    knowledgeSummary: '康托尔定理断言闭区间连续必导致一致连续，消除了局部振荡发散风险。',
-  },
-];
+// ── 真实后端资料状态 ──
+const availableMaterials = ref<MaterialSummary[]>([]);
+const activeMaterialId = ref<number | null>(null);
+const materialDetail = ref<MaterialDetail | null>(null);
+const isLoading = ref(false);
+const loadError = ref<string | null>(null);
 
-const DEFAULT_KNOWLEDGE_NODES: KnowledgeNode[] = [
-  { id: 'k1', title: '§ 1. 数列极限定义与 ε-N 语言', level: 1, masteryRate: 96, questionCount: 1 },
-  { id: 'k2', title: '§ 2. 极限的唯一性与局部保号性', level: 1, masteryRate: 65, questionCount: 1 },
-  { id: 'k3', title: '§ 3. 单调有界准则与收敛充要性', level: 1, masteryRate: 72, questionCount: 1 },
-  { id: 'k4', title: '§ 4. 柯西审敛原理 (Cauchy Criterion)', level: 1, masteryRate: 92, questionCount: 1 },
-  { id: 'k5', title: '§ 5. 函数连续性与介值定理', level: 1, masteryRate: 60, questionCount: 1 },
-  { id: 'k6', title: '§ 6. 一致连续性与康托尔定理', level: 1, masteryRate: 84, questionCount: 1 },
-];
-
-// ── 6 道核心考题（全部规范为圆形单选单选题，与掌握度分析 6 维图表 1:1 锚定） ──
-const DEFAULT_QUESTIONS: QuestionItem[] = [
-  {
-    id: 1,
-    type: 'choice',
-    knowledgeId: 'k1',
-    knowledgeTitle: '§ 1. 数列极限定义与 ε-N 语言',
-    title: '在数列极限的 $\\varepsilon$-$N$ 语言定义中，关于自然数 $N$ 的数学本质，下列说法严格正确的是：',
-    options: [
-      'A. 自然数 $N$ 的取值是唯一确定的常数',
-      'B. $N$ 的存在性依赖于给定的 $\\varepsilon$，但其取值并不唯一',
-      'C. $N$ 的大小与 $\\varepsilon$ 无关，仅取决于数列项数',
-      'D. 对同一个 $\\varepsilon$，必然只能找到唯一最小的一个 $N$',
-    ],
-    correctOption: 1,
-    paragraphIndex: 1,
-    quote: '若对任意给定的正数 $\\varepsilon$，总存在自然数 $N$，使得当 $n > N$ 时，不等式 $|x_n - a| < \\varepsilon$ 恒成立。$N$ 的存在性依赖于 $\\varepsilon$，但不唯一。',
-    confidence: 99,
-    explanation: '依据讲义 § 1，极限定义中断言“总存在自然数 $N$”，$N$ 的选取随着误差容忍度 $\\varepsilon$ 的缩小而增大，但只要某个 $N_0$ 满足要求，任何大于 $N_0$ 的自然数均使不等式恒成立，故 $N$ 依赖于 $\\varepsilon$ 且绝不唯一。',
-  },
-  {
-    id: 2,
-    type: 'choice',
-    knowledgeId: 'k2',
-    knowledgeTitle: '§ 2. 极限的唯一性与局部保号性',
-    title: '关于数列极限局部保号性的表述，下列哪个选项是严格正确的？',
-    options: [
-      'A. 若 $\\lim_{n \\to \\infty} x_n = a > 0$，则数列中所有项均恒大于 $0$',
-      'B. 若 $\\lim_{n \\to \\infty} x_n = a > 0$，必存在正整数 $N$，当 $n > N$ 时恒有 $x_n > 0$',
-      'C. 若数列所有项 $x_n > 0$，则其极限 $\\lim_{n \\to \\infty} x_n$ 必严格大于 $0$',
-      'D. 局部保号性仅对单调递增数列成立',
-    ],
-    correctOption: 1,
-    paragraphIndex: 2,
-    quote: '若 $\\lim_{n \\to \\infty} x_n = a > 0$，则对任意满足 $0 < r < a$ 的常数 r，必存在正整数 $N$，当 $n > N$ 时恒有 $x_n > r > 0$。',
-    confidence: 99,
-    explanation: '依据讲义 § 2，极限保号性是充分大项之后的局部性质。选项 A 忽视了有限项扰动；选项 C 忽略了反例 $x_n = \\frac{1}{n} > 0$ 但极限为 $0$。',
-  },
-  {
-    id: 3,
-    type: 'choice',
-    knowledgeId: 'k3',
-    knowledgeTitle: '§ 3. 单调有界准则与收敛充要性',
-    title: '单调有界准则无需预先获知极限具体数值即可断定极限存在，其数学本质直接根植于：',
-    options: [
-      'A. 阿基米德公理与离散有界性',
-      'B. 实数完备性公理中的确界存在定理',
-      'C. 连续函数的介值性与零点定理',
-      'D. 康托尔三分集的紧致测度',
-    ],
-    correctOption: 1,
-    paragraphIndex: 3,
-    quote: '该准则的数学本质在于实数完备性公理中的确界存在定理。无需预先获知极限的具体取值，即可严格论证其存在性。',
-    confidence: 99,
-    explanation: '依据讲义 § 3，单调有界准则的本质是实数连续性公理的确界存在定理，它是实数完备性的核心等价命题之一。',
-  },
-  {
-    id: 4,
-    type: 'choice',
-    knowledgeId: 'k4',
-    knowledgeTitle: '§ 4. 柯西审敛原理 (Cauchy Criterion)',
-    title: '柯西审敛原理断言：数列 $\{x_n\}$ 收敛的充要条件是，对任意 $\\varepsilon > 0$，存在正整数 $N$，使得当所有 $n, m > N$ 时恒有：',
-    options: [
-      'A. $|x_n - a| < \\varepsilon$（$a$ 为预先确定的极限常数）',
-      'B. $|x_n - x_m| < \\varepsilon$',
-      'C. $|x_{n+1} - x_n| < \\varepsilon$',
-      'D. $x_n - x_m \\to 0$ 且数列单调',
-    ],
-    correctOption: 1,
-    paragraphIndex: 4,
-    quote: '数列 $\{x_n\}$ 收敛的充分必要条件为：对于任意给定的 $\\varepsilon > 0$，存在正整数 $N$，使得当所有 $n, m > N$ 时，均有 $|x_n - x_m| < \\varepsilon$。',
-    confidence: 98,
-    explanation: '依据讲义 § 4，柯西收敛准则的核心在于仅通过数列内部项之间的相互距离 $|x_n - x_m| < \\varepsilon$ 判定收敛，彻底摆脱了对外在先验极限 $a$ 的依赖。选项 C 仅相邻项之差趋于 0 并不能保证收敛（如调和级数部分和）。',
-  },
-  {
-    id: 5,
-    type: 'choice',
-    knowledgeId: 'k5',
-    knowledgeTitle: '§ 5. 函数连续性与介值定理',
-    title: '波尔查诺-柯西零点存在定理要求函数在区间上必须满足的核心前提是：',
-    options: [
-      'A. 在开区间 $(a, b)$ 处处一阶连续可导',
-      'B. 在闭区间 $[a, b]$ 连续且端点严格异号 $f(a) \\cdot f(b) < 0$',
-      'C. 在全实数域有界且单调递增',
-      'D. 在区间上严格一致连续且端点同号',
-    ],
-    correctOption: 1,
-    paragraphIndex: 5,
-    quote: '设函数 $f(x)$ 在闭区间 $[a, b]$ 上连续，且端点异号 $f(a) \\cdot f(b) < 0$，则在开区间 $(a, b)$ 内至少存在一点 $\\xi$，使得 $f(\\xi) = 0$。',
-    confidence: 100,
-    explanation: '依据讲义 § 5，零点存在定理的两大要素是：闭区间连续与两端点严格异号。',
-  },
-  {
-    id: 6,
-    type: 'choice',
-    knowledgeId: 'k6',
-    knowledgeTitle: '§ 6. 一致连续性与康托尔定理',
-    title: '依据康托尔定理，闭区间上的连续函数必具备哪项更强的拓扑性质？',
-    options: [
-      'A. 在全实数域一致连续且导函数有界',
-      'B. 在该闭区间上必定一致连续',
-      'C. 仅在开区间内部一致连续',
-      'D. 必定在该闭区间上绝对收敛',
-    ],
-    correctOption: 1,
-    paragraphIndex: 6,
-    quote: '若函数在闭区间 $[a, b]$ 上连续，则其必在该区间上一致连续。一致连续要求全区间共享同一个 $\\delta(\\varepsilon)$，是黎曼积分可积性的基本前提。',
-    confidence: 99,
-    explanation: '依据讲义 § 6，康托尔定理断言闭区间上的连续函数必一致连续，消除了局部振荡发散风险，是定积分理论的基石。',
-  },
-];
-
-const defaultTitle = '《高等数学 · 极限理论与连续性精解》';
-const materialTitle = ref(defaultTitle);
-
-try {
-  const sessionData = sessionStorage.getItem('doculearn_active_study_material');
-  if (sessionData) {
-    const parsed = JSON.parse(sessionData);
-    if (parsed.title) materialTitle.value = parsed.title;
-  }
-} catch (e) {
-  console.warn('sessionStorage error', e);
-}
-
-const PARAGRAPHS = ref<ParagraphItem[]>(DEFAULT_PARAGRAPHS);
-const QUESTIONS = ref<QuestionItem[]>(DEFAULT_QUESTIONS);
+const paragraphs = computed<MaterialParagraphItem[]>(() => materialDetail.value?.paragraphs || []);
+const questions = ref<StudyQuestionItem[]>([]);
 
 // ── 当前答题与交互状态 ──
 const currentQuestionIndex = ref(0);
+/** 0-based 高亮段落序号；-1 表示未高亮 */
 const highlightedParagraph = ref<number>(-1);
+const activeHighlightQuote = ref<string>('');
 const userAnswers = ref<Record<number, number>>({});
 const questionSubmitted = ref<Record<number, boolean>>({});
-const masteredStatus = ref<Record<number, boolean>>({});
-const showExplanation = ref<Record<number, boolean>>({});
+const answerCorrectMap = ref<Record<number, boolean>>({});
 const isBookmarked = ref<Record<number, boolean>>({});
 
-// 后端真实出处校验返回结果状态
-const verifiedCitationEngine = ref<string>('deterministic-grounding-kernel');
-const verifiedConfidenceMap = ref<Record<number, number>>({});
+// 后端真实出处校验 & 掌握度落库状态
+const groundingMap = ref<Record<number, VerifyGroundingResponse>>({});
+const latestScoreMap = ref<Record<number, number>>({});
+const isSubmitting = ref(false);
+const masteryFeedbackMsg = ref<string>('');
 
 const isDrawerOpen = ref(false);
 const activeDrawerTab = ref<'sheet' | 'tree'>('sheet');
 
-const currentQuestion = computed(() => QUESTIONS.value[currentQuestionIndex.value] || QUESTIONS.value[0]);
+const materialTitle = computed(() => materialDetail.value?.title || '墨简研习讲义');
+const currentQuestion = computed<StudyQuestionItem | null>(
+  () => questions.value[currentQuestionIndex.value] || questions.value[0] || null
+);
+
+const knowledgeNodes = computed<KnowledgeNode[]>(() => {
+  const list = materialDetail.value?.knowledgePoints || [];
+  return list.map((kp) => ({
+    id: `kp-${kp.id}`,
+    title: kp.name,
+    level: 1,
+    masteryRate: Math.round(Number(kp.masteryScore ?? 0)),
+    questionCount: 1,
+  }));
+});
+
+const masteredNodeCount = computed(
+  () => knowledgeNodes.value.filter((n) => n.masteryRate >= 80).length
+);
+const weakNodeCount = computed(() => knowledgeNodes.value.length - masteredNodeCount.value);
+
 const answeredCount = computed(() => Object.keys(userAnswers.value).length);
-const completedMasteredCount = computed(() => Object.values(masteredStatus.value).filter(Boolean).length);
-const completionRate = computed(() => Math.round((completedMasteredCount.value / QUESTIONS.value.length) * 100));
+const completedMasteredCount = computed(() =>
+  questions.value.filter((q, idx) => Boolean(answerCorrectMap.value[idx] || q.mastered)).length
+);
+const completionRate = computed(() => {
+  if (questions.value.length === 0) return 0;
+  return Math.round((completedMasteredCount.value / questions.value.length) * 100);
+});
 
 const answerSheetItems = computed<AnswerItemStatus[]>(() =>
-  QUESTIONS.value.map((q, idx) => ({
+  questions.value.map((q, idx) => ({
     id: q.id,
     questionNumber: idx + 1,
     isAnswered: userAnswers.value[idx] !== undefined,
-    isMastered: Boolean(masteredStatus.value[idx]),
+    isMastered: Boolean(answerCorrectMap.value[idx] || q.mastered),
   }))
 );
 
+// 右侧切口标签窗口（最多展示 10 个，防 30+ 考点垂直溢出）
+const visibleForeEdgeIndices = computed<number[]>(() => {
+  const total = questions.value.length;
+  if (total <= 10) return Array.from({ length: total }, (_, i) => i);
+  let start = Math.max(0, currentQuestionIndex.value - 4);
+  if (start + 10 > total) start = Math.max(0, total - 10);
+  return Array.from({ length: 10 }, (_, i) => start + i);
+});
+
+function resetQuizSessionState() {
+  currentQuestionIndex.value = 0;
+  highlightedParagraph.value = -1;
+  activeHighlightQuote.value = '';
+  userAnswers.value = {};
+  questionSubmitted.value = {};
+  answerCorrectMap.value = {};
+  groundingMap.value = {};
+  latestScoreMap.value = {};
+  masteryFeedbackMsg.value = '';
+}
+
+async function resolveAndLoadMaterial(targetId?: number | null) {
+  if (!isAuthenticated.value) {
+    materialDetail.value = null;
+    questions.value = [];
+    loadError.value = null;
+    return;
+  }
+
+  isLoading.value = true;
+  loadError.value = null;
+
+  try {
+    if (availableMaterials.value.length === 0) {
+      availableMaterials.value = await listMaterials();
+    }
+
+    let resolvedId = targetId ?? props.materialId ?? Number(route.query.materialId);
+    if (!Number.isFinite(resolvedId) || resolvedId <= 0) {
+      const preferred =
+        availableMaterials.value.find((m) => m.knowledgeCount > 0) || availableMaterials.value[0];
+      resolvedId = preferred?.id ?? 0;
+    }
+
+    if (!resolvedId) {
+      materialDetail.value = null;
+      questions.value = [];
+      return;
+    }
+
+    activeMaterialId.value = resolvedId;
+    const detail = await getMaterialDetail(resolvedId);
+    materialDetail.value = detail;
+    resetQuizSessionState();
+
+    questions.value = buildQuestionsFromMaterial(detail, props.weakOnly);
+
+    // 若携带指定 knowledgeId，直接定位该考点
+    const targetKpId = props.initialKnowledgeId ?? Number(route.query.knowledgeId);
+    if (Number.isFinite(targetKpId) && targetKpId > 0) {
+      const foundIdx = questions.value.findIndex((q) => q.backendKnowledgeId === targetKpId);
+      if (foundIdx >= 0) {
+        currentQuestionIndex.value = foundIdx;
+      }
+    }
+  } catch (err: any) {
+    loadError.value = err?.message || '加载学习资料与段落数据失败，请重试。';
+  } finally {
+    isLoading.value = false;
+  }
+}
+
+const handleSwitchMaterial = async (nextId: number) => {
+  if (!nextId || nextId === activeMaterialId.value) return;
+  sound.playPaperRustle();
+  await router.replace({
+    path: route.path,
+    query: { ...route.query, materialId: String(nextId), knowledgeId: undefined },
+  });
+  await resolveAndLoadMaterial(nextId);
+};
+
+const locateParagraph = (pIndex: number, quote?: string) => {
+  highlightedParagraph.value = pIndex;
+  if (quote !== undefined) {
+    activeHighlightQuote.value = quote;
+  }
+  nextTick(() => {
+    const el = document.getElementById(`doc-paragraph-${pIndex}`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  });
+};
+
 const selectQuestion = (idx: number) => {
-  if (idx < 0 || idx >= QUESTIONS.value.length) return;
+  if (idx < 0 || idx >= questions.value.length) return;
   sound.playPaperRustle();
   currentQuestionIndex.value = idx;
-  const q = QUESTIONS.value[idx];
-  // 作答前不高亮防剧透，核验后再定位高亮
+  masteryFeedbackMsg.value = '';
+  const q = questions.value[idx];
   if (questionSubmitted.value[idx]) {
-    highlightedParagraph.value = q.paragraphIndex;
-    locateParagraph(q.paragraphIndex);
+    const matchedIdx = groundingMap.value[idx]?.matchedParagraph ?? q.paragraphIndex;
+    locateParagraph(matchedIdx, q.quote);
   } else {
     highlightedParagraph.value = -1;
+    activeHighlightQuote.value = '';
   }
 };
 
 const chooseOption = (optIdx: number) => {
   sound.playPaperRustle();
   userAnswers.value[currentQuestionIndex.value] = optIdx;
-  // 若之前提交过且答错，切换选项时恢复未提交态，允许重新点击“核验本作答”
-  if (questionSubmitted.value[currentQuestionIndex.value] && !masteredStatus.value[currentQuestionIndex.value]) {
+  if (
+    questionSubmitted.value[currentQuestionIndex.value] &&
+    !answerCorrectMap.value[currentQuestionIndex.value]
+  ) {
     questionSubmitted.value[currentQuestionIndex.value] = false;
   }
 };
@@ -306,9 +255,10 @@ const toggleBookmark = (qId: number) => {
   isBookmarked.value[qId] = !isBookmarked.value[qId];
 };
 
-const handleSubmitCurrent = () => {
+const handleSubmitCurrent = async () => {
   const q = currentQuestion.value;
   const qIdx = currentQuestionIndex.value;
+  if (!q) return;
 
   if (userAnswers.value[qIdx] === undefined) {
     sound.playHeartbeatTick();
@@ -317,49 +267,106 @@ const handleSubmitCurrent = () => {
 
   const isCorrect = userAnswers.value[qIdx] === q.correctOption;
   questionSubmitted.value[qIdx] = true;
-  highlightedParagraph.value = q.paragraphIndex;
-  locateParagraph(q.paragraphIndex);
+  answerCorrectMap.value[qIdx] = isCorrect;
+  locateParagraph(q.paragraphIndex, q.quote);
 
   if (isCorrect) {
-    masteredStatus.value[qIdx] = true;
     sound.playStampThud();
   } else {
-    masteredStatus.value[qIdx] = false;
     sound.playHeartbeatTick();
   }
 
-  // 触发后端真实出处校验接口，对题目引用与段落根据进行严密校准
-  verifyGrounding({
-    text: PARAGRAPHS.value.find((p) => p.index === q.paragraphIndex)?.content,
-    quote: q.quote,
-    paragraphIndex: q.paragraphIndex,
-    questionTitle: q.title,
-  }).then((res) => {
-    if (res && res.confidence) {
-      verifiedConfidenceMap.value[qIdx] = res.confidence;
-      verifiedCitationEngine.value = res.engine;
+  isSubmitting.value = true;
+  masteryFeedbackMsg.value = '';
+
+  const matchedPara = paragraphs.value.find((p) => p.paragraphIndex === q.paragraphIndex);
+
+  // 并行调用后端：1) 持久化掌握度到 t_student_mastery；2) 数据库段落原文出处校验
+  const [masteryRes, groundingRes] = await Promise.allSettled([
+    recordQuizMastery(q.backendKnowledgeId, isCorrect),
+    verifyGrounding({
+      materialId: q.materialId,
+      text: matchedPara?.content,
+      quote: q.quote,
+      paragraphIndex: q.paragraphIndex,
+      questionTitle: q.title,
+    }),
+  ]);
+
+  if (masteryRes.status === 'fulfilled' && masteryRes.value) {
+    const newScore = Number(masteryRes.value.masteryScore ?? 0);
+    latestScoreMap.value[qIdx] = newScore;
+    q.masteryScore = newScore;
+    q.mastered = newScore >= 80;
+
+    // 同步刷新当前资料的知识点树掌握度
+    if (materialDetail.value) {
+      const targetKp = materialDetail.value.knowledgePoints.find(
+        (kp) => kp.id === q.backendKnowledgeId
+      );
+      if (targetKp) {
+        targetKp.masteryScore = newScore;
+        targetKp.mastered = newScore >= 80;
+      }
     }
-  });
+
+    masteryFeedbackMsg.value = `掌握度已同步入库：当前评分 ${newScore.toFixed(0)}%${newScore >= 80 ? '（已达标）' : '（待继续巩固）'}`;
+    emit('masteryUpdated', { knowledgeId: q.backendKnowledgeId, masteryScore: newScore });
+  }
+
+  if (groundingRes.status === 'fulfilled' && groundingRes.value) {
+    groundingMap.value[qIdx] = groundingRes.value;
+    if (
+      typeof groundingRes.value.matchedParagraph === 'number' &&
+      groundingRes.value.matchedParagraph >= 0
+    ) {
+      locateParagraph(groundingRes.value.matchedParagraph, q.quote);
+    }
+  }
+
+  isSubmitting.value = false;
+};
+
+const handleResetCurrentMastery = async () => {
+  const q = currentQuestion.value;
+  const qIdx = currentQuestionIndex.value;
+  if (!q) return;
+  try {
+    await deleteMastery(q.backendKnowledgeId);
+    q.masteryScore = 0;
+    q.mastered = false;
+    latestScoreMap.value[qIdx] = 0;
+    delete userAnswers.value[qIdx];
+    delete questionSubmitted.value[qIdx];
+    delete answerCorrectMap.value[qIdx];
+    if (materialDetail.value) {
+      const targetKp = materialDetail.value.knowledgePoints.find(
+        (kp) => kp.id === q.backendKnowledgeId
+      );
+      if (targetKp) {
+        targetKp.masteryScore = 0;
+        targetKp.mastered = false;
+      }
+    }
+    masteryFeedbackMsg.value = '已重置该考点掌握度记录为 0%。';
+    emit('masteryUpdated', { knowledgeId: q.backendKnowledgeId, masteryScore: 0 });
+    sound.playPaperRustle();
+  } catch (err: any) {
+    masteryFeedbackMsg.value = err?.message || '重置掌握度失败';
+  }
 };
 
 const handleNextQuestionOrFinish = () => {
   sound.playPaperRustle();
-  if (currentQuestionIndex.value < QUESTIONS.value.length - 1) {
+  if (currentQuestionIndex.value < questions.value.length - 1) {
     selectQuestion(currentQuestionIndex.value + 1);
   } else {
     sound.playStampThud();
-    router.push('/analytics');
+    router.push({
+      path: '/analytics',
+      query: activeMaterialId.value ? { materialId: String(activeMaterialId.value) } : undefined,
+    });
   }
-};
-
-const locateParagraph = (pIndex: number) => {
-  highlightedParagraph.value = pIndex;
-  nextTick(() => {
-    const el = document.getElementById(`doc-paragraph-${pIndex}`);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
-  });
 };
 
 const handleSelectQuestion = (index: number) => {
@@ -368,13 +375,23 @@ const handleSelectQuestion = (index: number) => {
 };
 
 const handleSelectNode = (node: KnowledgeNode) => {
-  const qIdx = QUESTIONS.value.findIndex(
-    (q) => q.knowledgeId === node.id || q.knowledgeTitle.includes(node.title.slice(0, 4))
-  );
+  const qIdx = questions.value.findIndex((q) => q.knowledgeId === node.id);
   if (qIdx !== -1) {
     selectQuestion(qIdx);
+  } else if (materialDetail.value) {
+    const kp = materialDetail.value.knowledgePoints.find((k) => `kp-${k.id}` === node.id);
+    if (kp && kp.paragraphIndex !== null && kp.paragraphIndex !== undefined) {
+      locateParagraph(kp.paragraphIndex, kp.sourceQuote || '');
+    }
   }
   isDrawerOpen.value = false;
+};
+
+const handleParagraphClick = (p: MaterialParagraphItem) => {
+  const qIdx = questions.value.findIndex((q) => q.paragraphIndex === p.paragraphIndex);
+  if (qIdx !== -1 && qIdx !== currentQuestionIndex.value) {
+    selectQuestion(qIdx);
+  }
 };
 
 onMounted(() => {
@@ -386,46 +403,71 @@ onMounted(() => {
     isDrawerOpen.value = true;
     activeDrawerTab.value = 'tree';
   }
-  if (params.get('verified') === '1') {
-    userAnswers.value[0] = 1;
-    questionSubmitted.value[0] = true;
-    masteredStatus.value[0] = true;
-    verifiedConfidenceMap.value[0] = 99;
-    highlightedParagraph.value = 1;
-  }
+  void resolveAndLoadMaterial();
 });
+
+watch(isAuthenticated, (authed) => {
+  if (authed) void resolveAndLoadMaterial();
+});
+
+watch(
+  () => [props.materialId, props.initialKnowledgeId, route.query.materialId],
+  () => {
+    if (isAuthenticated.value) {
+      const nextMatId = props.materialId ?? Number(route.query.materialId);
+      if (Number.isFinite(nextMatId) && nextMatId > 0 && nextMatId !== activeMaterialId.value) {
+        void resolveAndLoadMaterial(nextMatId);
+      } else if (props.initialKnowledgeId) {
+        const idx = questions.value.findIndex(
+          (q) => q.backendKnowledgeId === props.initialKnowledgeId
+        );
+        if (idx >= 0) selectQuestion(idx);
+      }
+    }
+  }
+);
 </script>
 
 <template>
   <div class="relative w-full h-full flex-1 min-h-0 flex flex-col font-serif select-none overflow-hidden bg-theme-desk text-theme-ink">
-    <!-- ══════════════════════════════════════════════════════════════
-         1. 顶部研学沉浸信息栏：返回、平滑学习进度条、抽屉与退出学习 (按原型标准)
-         ══════════════════════════════════════════════════════════════ -->
-    <header class="shrink-0 h-13 px-4 sm:px-8 flex items-center justify-between border-b border-theme-border/60 bg-theme-card/80 backdrop-blur-xs text-xs font-serif z-20 transition-colors">
-      <!-- 左侧：返回讲义篇名 -->
-      <div class="flex items-center gap-2">
+    <!-- 顶部研学沉浸信息栏 -->
+    <header class="shrink-0 h-13 px-4 sm:px-8 flex items-center justify-between border-b border-theme-border/60 bg-theme-card/80 backdrop-blur-xs text-xs font-serif z-20 transition-colors gap-3">
+      <!-- 左侧：返回 + 讲义切换下拉框 -->
+      <div class="flex items-center gap-2 min-w-0">
         <button
           type="button"
           @click="emit('backToLibrary')"
-          class="flex items-center gap-1 text-theme-muted hover:text-theme-ink transition-colors cursor-pointer py-1 font-serif group"
+          class="flex items-center gap-1 text-theme-muted hover:text-theme-ink transition-colors cursor-pointer py-1 font-serif group shrink-0"
           title="交回讲义并返回资料库大厅"
         >
           <ChevronLeft class="w-4 h-4 group-hover:-translate-x-0.5 transition-transform" />
           <span class="font-bold">返回</span>
         </button>
-        <span class="text-theme-border/60">/</span>
-        <span class="text-theme-ink font-bold truncate max-w-44 sm:max-w-80">
+        <span class="text-theme-border/60 shrink-0">/</span>
+
+        <select
+          v-if="availableMaterials.length > 0"
+          :value="activeMaterialId ?? ''"
+          @change="handleSwitchMaterial(Number(($event.target as HTMLSelectElement).value))"
+          class="max-w-48 sm:max-w-80 bg-theme-surface border border-theme-border/70 px-2 py-1 text-xs font-serif font-bold text-theme-ink outline-none focus:border-theme-accent truncate"
+        >
+          <option v-for="m in availableMaterials" :key="m.id" :value="m.id">
+            {{ m.title }} ({{ m.knowledgeCount }} 考点 · {{ Math.round(Number(m.masteryRate ?? 0)) }}%)
+          </option>
+        </select>
+        <span v-else class="text-theme-ink font-bold truncate max-w-44 sm:max-w-80">
           {{ materialTitle }}
         </span>
       </div>
 
-      <!-- 中右侧：学习进度与操作区 -->
-      <div class="flex items-center gap-3 sm:gap-4">
-        <!-- 平滑学习进度条 -->
+      <!-- 中右侧：学习进度与抽屉按钮 -->
+      <div class="flex items-center gap-3 sm:gap-4 shrink-0">
         <div class="flex items-center gap-2.5 text-theme-secondary font-serif">
-          <span class="hidden sm:inline text-xs">学习进度</span>
-          <span class="font-mono font-bold text-xs text-theme-ink">{{ completedMasteredCount }} / {{ QUESTIONS.length }}</span>
-          <div class="w-20 sm:w-28 h-2 rounded-none bg-theme-border/40 overflow-hidden relative">
+          <span class="hidden sm:inline text-xs">{{ weakOnly ? '攻坚进度' : '学习进度' }}</span>
+          <span class="font-mono font-bold text-xs text-theme-ink">
+            {{ completedMasteredCount }} / {{ questions.length }}
+          </span>
+          <div class="w-16 sm:w-28 h-2 rounded-none bg-theme-border/40 overflow-hidden relative">
             <div
               class="h-full bg-brand transition-all duration-300 rounded-none"
               :style="{ width: `${completionRate}%` }"
@@ -433,16 +475,14 @@ onMounted(() => {
           </div>
         </div>
 
-        <!-- 考点目录抽屉按钮 -->
         <button
           type="button"
           @click="isDrawerOpen = true; activeDrawerTab = 'tree'"
           class="hidden md:inline-flex px-2.5 py-1 text-xs border border-theme-border/70 hover:border-theme-ink bg-theme-surface hover:bg-theme-card rounded-none cursor-pointer text-theme-secondary hover:text-theme-ink transition-colors"
         >
-          考点目录
+          考点目录 ({{ knowledgeNodes.length }})
         </button>
 
-        <!-- 答题卡抽屉按钮 (去除重复题号计数) -->
         <button
           type="button"
           @click="isDrawerOpen = true; activeDrawerTab = 'sheet'"
@@ -453,85 +493,163 @@ onMounted(() => {
       </div>
     </header>
 
-    <!-- ══════════════════════════════════════════════════════════════
-         2. 主对开文献大书 (统一采用封装后的 StudyBookChassis 实体书底座)
-         ══════════════════════════════════════════════════════════════ -->
-    <main class="flex-1 min-h-0 w-full p-2.5 sm:p-4 lg:p-6 flex items-center justify-center overflow-hidden">
+    <!-- 未登录状态提示 -->
+    <main
+      v-if="!isAuthenticated"
+      class="flex-1 min-h-0 w-full p-6 flex items-center justify-center"
+    >
+      <div class="max-w-md w-full p-8 border border-theme-border-strong bg-theme-card text-center space-y-4 shadow-md">
+        <div class="w-12 h-12 mx-auto border border-theme-accent/40 bg-theme-accent/12 text-theme-accent flex items-center justify-center">
+          <Lock class="w-5 h-5" />
+        </div>
+        <h2 class="text-lg font-serif font-black text-theme-ink">请先登录学籍档案</h2>
+        <p class="text-xs font-sans text-theme-secondary leading-relaxed">
+          研习答题页需要鉴权加载你的数据库讲义原文、段落溯源内核以及实时掌握度记分记录。可使用 <span class="font-mono font-bold text-theme-ink">admin / 123456</span> 登录体验。
+        </p>
+        <div class="pt-2 flex justify-center gap-3">
+          <button type="button" @click="emit('backToLibrary')" class="btn-dossier-secondary px-4 py-2">
+            返回大厅
+          </button>
+          <button type="button" @click="openLogin()" class="btn-dossier-primary px-5 py-2">
+            立即核验登录
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <!-- 加载中 / 错误状态 -->
+    <main
+      v-else-if="isLoading || loadError"
+      class="flex-1 min-h-0 w-full p-6 flex items-center justify-center"
+    >
+      <div class="max-w-md w-full p-8 border border-theme-border bg-theme-card text-center space-y-3">
+        <template v-if="isLoading">
+          <div class="w-8 h-8 mx-auto rounded-full border-2 border-theme-accent border-t-transparent animate-spin" />
+          <p class="text-sm font-serif font-bold text-theme-ink">正在从后端拉取讲义原文与溯源考点...</p>
+        </template>
+        <template v-else>
+          <AlertCircle class="w-8 h-8 mx-auto text-bad" />
+          <p class="text-sm font-serif font-bold text-bad">{{ loadError }}</p>
+          <button
+            type="button"
+            @click="resolveAndLoadMaterial()"
+            class="btn-dossier-primary px-4 py-2 mx-auto"
+          >
+            <RefreshCw class="w-3.5 h-3.5" />
+            <span>重新加载</span>
+          </button>
+        </template>
+      </div>
+    </main>
+
+    <!-- 主对开文献大书 -->
+    <main
+      v-else-if="materialDetail"
+      class="flex-1 min-h-0 w-full p-2.5 sm:p-4 lg:p-6 flex items-center justify-center overflow-hidden"
+    >
       <StudyBookChassis :isDark="isDark">
         <!-- 左页眉 -->
         <template #left-header>
-          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-none text-xs font-serif font-bold tracking-wide bg-theme-accent/12 text-theme-accent border border-theme-accent/25">
-            第 1 章 函数与极限
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-none text-xs font-serif font-bold tracking-wide bg-theme-accent/12 text-theme-accent border border-theme-accent/25 truncate max-w-[70%]">
+            {{ materialDetail.title }}
           </span>
-          <span class="text-xs text-theme-muted font-serif tracking-widest">第一卷</span>
+          <span class="text-xs text-theme-muted font-mono shrink-0">
+            {{ materialDetail.paragraphCount }} 段 · {{ materialDetail.wordCount }} 字
+          </span>
         </template>
 
-        <!-- 左页主体 -->
+        <!-- 左页主体：真实数据库原文段落流（0-based DOM id，UI 展示 §index+1） -->
         <template #left>
-          <!-- 节标题与导引 -->
-          <div class="pb-1 text-left">
-            <h2 class="font-serif font-black text-base sm:text-lg text-theme-ink tracking-wide mb-1.5">
-              1.1 函数的概念与极限基础
+          <div class="pb-2 mb-2 border-b border-dashed border-theme-border/60 text-left">
+            <h2 class="font-serif font-black text-base sm:text-lg text-theme-ink tracking-wide mb-1">
+              {{ materialDetail.title }}
             </h2>
-            <div class="text-xs sm:text-[13px] font-sans text-theme-secondary leading-relaxed text-justify">
-              <KaTeXFormula content="设 $f$ 为某个非空数集 $D$ 上的函数，如果对于任意 $x \in D$，都有唯一确定的 $y = f(x)$ 与之对应，则称 $y = f(x)$ 为定义在 $D$ 上的函数。" />
-            </div>
+            <p class="text-xs font-sans text-theme-secondary">
+              点击任意段落可定位关联考点；提交作答核验后，将由 Spring Boot 出处内核自动高亮对应引文片段。
+            </p>
           </div>
 
-          <!-- 原文段落流 (作答前不高亮防剧透，核验后再亮出细边定位) -->
+          <div v-if="paragraphs.length === 0" class="py-10 text-center text-xs text-theme-muted">
+            该资料暂无切分原文段落。
+          </div>
+
           <section
-            v-for="p in PARAGRAPHS"
-            :key="p.index"
-            :id="`doc-paragraph-${p.index}`"
-            class="book-paragraph-section transition-all duration-300 rounded-none p-3 text-left"
+            v-for="p in paragraphs"
+            :key="p.id"
+            :id="`doc-paragraph-${p.paragraphIndex}`"
+            @click="handleParagraphClick(p)"
+            class="book-paragraph-section transition-all duration-300 rounded-none p-3 text-left cursor-pointer hover:bg-theme-surface/50"
             :class="{
-              'is-highlighted border-l-2 border-brand/60 bg-brand-soft/30': questionSubmitted[currentQuestionIndex] && highlightedParagraph === p.index,
-              'border-l-2 border-transparent': !(questionSubmitted[currentQuestionIndex] && highlightedParagraph === p.index)
+              'is-highlighted border-l-2 border-brand bg-brand-soft/35': highlightedParagraph === p.paragraphIndex,
+              'border-l-2 border-transparent': highlightedParagraph !== p.paragraphIndex
             }"
           >
-            <!-- 段落标题 -->
-            <h3 class="font-serif font-bold text-xs sm:text-sm text-theme-ink mb-1.5 flex items-center justify-between">
-              <span>{{ p.title }}</span>
-              <span class="text-xs font-mono text-theme-muted px-1.5 py-0.5 rounded-none bg-theme-surface border border-theme-border/40">{{ p.tag }}</span>
+            <!-- 段落标题面包屑（titlePath） + 1-based 人类段号 -->
+            <h3 class="font-serif font-bold text-xs sm:text-sm text-theme-ink mb-1.5 flex items-center justify-between gap-2">
+              <span class="truncate">
+                § {{ p.paragraphIndex + 1 }}.
+                {{ p.titlePath && p.titlePath.length > 0 ? p.titlePath.join(' / ') : '讲义原文段落' }}
+              </span>
+              <span class="text-[11px] font-mono text-theme-muted px-1.5 py-0.5 rounded-none bg-theme-surface border border-theme-border/40 shrink-0">
+                {{ p.wordCount }} 字
+              </span>
             </h3>
 
-            <!-- 正文文本 (两端对齐，学术衬线体) -->
-            <div class="text-xs sm:text-[13px] font-sans leading-relaxed text-theme-secondary text-justify">
-              <KaTeXFormula :content="p.content" />
+            <!-- 正文文本（兼容 KaTeX 公式、代码尖括号转义与引文高亮） -->
+            <div class="text-xs sm:text-[13px] font-sans leading-relaxed text-theme-secondary text-justify break-words">
+              <KaTeXFormula
+                :content="p.content"
+                :richText="true"
+                :highlightQuote="highlightedParagraph === p.paragraphIndex ? activeHighlightQuote : ''"
+              />
             </div>
 
-            <!-- 知识点提炼卡片 (作答核验后展示考点依据，防提前泄题) -->
+            <!-- 核验命中的溯源标记卡 -->
             <div
-              v-if="questionSubmitted[currentQuestionIndex] && highlightedParagraph === p.index"
-              class="my-2.5 p-3 rounded-none border border-warn/30 bg-warn-bg text-left transition-all"
+              v-if="highlightedParagraph === p.paragraphIndex && activeHighlightQuote"
+              class="my-2.5 p-2.5 rounded-none border border-warn/35 bg-warn-bg text-left transition-all"
             >
               <div class="flex items-center gap-1.5 text-xs font-serif font-bold text-warn mb-1">
                 <Flame class="w-3.5 h-3.5 fill-current" />
-                <span>知识点</span>
+                <span>溯源锚定段落 · 第 §{{ p.paragraphIndex + 1 }} 段</span>
               </div>
               <p class="text-xs text-text-2 font-sans leading-relaxed">
-                {{ p.knowledgeSummary }}
+                引文证据：“{{ activeHighlightQuote }}”
               </p>
-              <div class="pt-1.5 text-xs text-text-3 font-mono flex items-center gap-1">
-                <span>已严格溯源至讲义第 {{ p.index }} 段</span>
-              </div>
             </div>
           </section>
         </template>
 
         <!-- 左页脚 -->
         <template #left-footer>
-          <span class="book-page-number font-serif font-bold text-xs text-theme-muted tracking-widest">· 18 ·</span>
-          <span class="text-xs text-theme-muted tracking-wider font-serif">高等数学讲义文献</span>
+          <span class="book-page-number font-serif font-bold text-xs text-theme-muted tracking-widest">
+            · #{{ materialDetail.id }} ·
+          </span>
+          <span class="text-xs text-theme-muted tracking-wider font-serif truncate max-w-48">
+            {{ materialDetail.fileName || materialDetail.title }}
+          </span>
         </template>
 
         <!-- 右页眉 -->
         <template #right-header>
           <div class="flex items-center gap-2">
-            <span class="px-2 py-0.5 rounded-none text-xs font-sans bg-theme-card-subtle text-theme-secondary border border-theme-border/60 font-medium">单选题</span>
+            <span class="px-2 py-0.5 rounded-none text-xs font-sans bg-theme-card-subtle text-theme-secondary border border-theme-border/60 font-medium">
+              {{ weakOnly ? '薄弱点强化单选' : '原文溯源单选' }}
+            </span>
+            <span
+              v-if="currentQuestion"
+              class="px-2 py-0.5 rounded-none text-xs font-mono border font-bold"
+              :class="currentQuestion.mastered ? 'border-ok/40 bg-ok-bg text-ok' : 'border-warn/40 bg-warn-bg text-warn'"
+            >
+              掌握度 {{ Math.round(latestScoreMap[currentQuestionIndex] ?? currentQuestion.masteryScore) }}%
+            </span>
           </div>
           <div class="flex items-center gap-2 text-theme-muted">
+            <span v-if="questions.length > 0" class="text-xs font-mono">
+              第 {{ currentQuestionIndex + 1 }} / {{ questions.length }} 题
+            </span>
             <button
+              v-if="currentQuestion"
               type="button"
               @click="toggleBookmark(currentQuestion.id)"
               class="p-1 hover:text-brand transition-colors cursor-pointer"
@@ -544,7 +662,35 @@ onMounted(() => {
 
         <!-- 右页主体 -->
         <template #right>
-          <div>
+          <!-- 当无题目（例如薄弱点模式下已全部达标） -->
+          <div v-if="!currentQuestion" class="my-auto py-10 text-center space-y-3">
+            <CheckCircle2 class="w-10 h-10 mx-auto text-ok" />
+            <h3 class="text-base font-serif font-bold text-theme-ink">
+              {{ weakOnly ? '本资料所有考点均已达标（≥80%）' : '当前资料暂未提取知识点' }}
+            </h3>
+            <p class="text-xs font-sans text-theme-secondary">
+              {{ weakOnly ? '你可以切换其他仍有待巩固考点的讲义，或前往掌握度分析看板查看全局统计。' : '请前往资料解析工坊为该资料补充或重新提取知识点。' }}
+            </p>
+            <div class="pt-2 flex justify-center gap-3">
+              <button
+                type="button"
+                @click="router.push('/analytics')"
+                class="btn-dossier-primary px-4 py-2"
+              >
+                查看掌握度分析
+              </button>
+              <button
+                type="button"
+                @click="router.push({ path: '/studio', query: { materialId: String(materialDetail.id) } })"
+                class="btn-dossier-secondary px-4 py-2"
+              >
+                前往考点管理
+              </button>
+            </div>
+          </div>
+
+          <!-- 正常答题交互区 -->
+          <div v-else>
             <!-- 题干 -->
             <div class="mb-4 text-left">
               <h3 class="text-sm sm:text-base font-serif font-bold text-theme-ink leading-relaxed">
@@ -552,7 +698,7 @@ onMounted(() => {
               </h3>
             </div>
 
-            <!-- 选项列表 (语义化色彩：未核验 focus 蓝，答对 ok 绿，答错 bad 红) -->
+            <!-- 选项列表 -->
             <div class="space-y-2.5 my-3">
               <button
                 v-for="(opt, optIdx) in currentQuestion.options"
@@ -571,7 +717,6 @@ onMounted(() => {
                 ]"
               >
                 <div class="flex items-center gap-3 flex-1 min-w-0">
-                  <!-- 方形单选指示器 (与直角体系统一) -->
                   <span
                     class="w-4 h-4 rounded-none border flex items-center justify-center shrink-0 transition-all duration-200"
                     :class="[
@@ -593,7 +738,6 @@ onMounted(() => {
                   <span class="flex-1 leading-relaxed"><KaTeXFormula :content="opt" /></span>
                 </div>
 
-                <!-- 右侧对错状态标识 (采用 Lucide 矢量图标，严格符合零 Emoji 规范) -->
                 <div v-if="questionSubmitted[currentQuestionIndex]" class="shrink-0 flex items-center pl-2">
                   <Check v-if="optIdx === currentQuestion.correctOption" class="w-4 h-4 text-ok stroke-2" />
                   <X v-else-if="userAnswers[currentQuestionIndex] === optIdx" class="w-4 h-4 text-bad stroke-2" />
@@ -601,70 +745,88 @@ onMounted(() => {
               </button>
             </div>
 
-            <!-- 作答核验反馈区 (瘦身反馈卡 + 右上角微旋印章 + 底部置信度) -->
+            <!-- 作答核验反馈区：真实数据库掌握度 + 真实出处核验内核 -->
             <div v-if="questionSubmitted[currentQuestionIndex]" class="my-3 space-y-2">
-              <!-- 答对：瘦身反馈卡 + 右上角已掌握印章 -->
+              <VerifyStatusRow
+                v-if="groundingMap[currentQuestionIndex]"
+                :verified="groundingMap[currentQuestionIndex].verified"
+                :confidence="groundingMap[currentQuestionIndex].confidence"
+                :sourceLabel="`${materialTitle} · §${groundingMap[currentQuestionIndex].matchedParagraph + 1}`"
+                :isDark="isDark"
+              />
+
+              <!-- 答对反馈 -->
               <div
-                v-if="masteredStatus[currentQuestionIndex]"
+                v-if="answerCorrectMap[currentQuestionIndex]"
                 class="p-3 rounded-none border border-ok/30 bg-ok-bg/30 text-left relative overflow-hidden transition-all"
               >
                 <div class="flex items-center justify-between pr-16">
                   <div class="flex items-center gap-1.5 text-ok font-serif font-bold text-xs sm:text-sm">
                     <CheckCircle2 class="w-4 h-4 fill-ok/20 text-ok" />
-                    <span>正确！</span>
+                    <span>核验正确！</span>
                   </div>
                 </div>
-                <!-- 56px 宽已掌握印章，右上角，旋转 -6deg，纯直角方印 -->
                 <div
                   class="absolute top-2 right-2.5 w-14 h-6 -rotate-6 flex items-center justify-center border-2 border-dashed border-ok text-ok bg-ok-bg/80 font-serif font-black text-[11px] tracking-wider rounded-none select-none shadow-xs"
-                  title="考点已掌握"
                 >
-                  已掌握
+                  {{ currentQuestion.mastered ? '已达标' : '已记分' }}
                 </div>
                 <p class="text-xs text-text-2 font-sans mt-1">
                   本题考点：{{ currentQuestion.knowledgeTitle }}
                 </p>
-                <div class="pt-2 mt-2 border-t border-ok/20 text-xs text-text-2 flex items-center justify-between">
-                  <span>依据讲义第 {{ currentQuestion.paragraphIndex }} 段严格推导</span>
-                  <span class="font-mono text-text-1 font-bold">溯源置信度 {{ verifiedConfidenceMap[currentQuestionIndex] || currentQuestion.confidence }}%</span>
-                </div>
+                <p v-if="masteryFeedbackMsg" class="text-xs text-ok font-sans mt-1 font-medium">
+                  {{ masteryFeedbackMsg }}
+                </p>
               </div>
 
-              <!-- 答错：警示框 + 原文跳转链接 -->
+              <!-- 答错反馈 -->
               <div
                 v-else
                 class="p-3 rounded-none border border-bad/30 bg-bad-bg/40 text-left space-y-1.5 transition-all"
               >
                 <div class="flex items-center gap-1.5 text-bad font-serif font-bold text-xs sm:text-sm">
                   <AlertCircle class="w-4 h-4 fill-bad/20 text-bad" />
-                  <span>作答有误，请复查原文依据！</span>
+                  <span>作答有误，请对照左页原文依据复核！</span>
                 </div>
-                <p class="text-xs text-text-2 font-sans leading-relaxed">
-                  题目考查核心概念与反例推导，可参考左页第 {{ currentQuestion.paragraphIndex }} 段批注重新审视。
+                <p v-if="masteryFeedbackMsg" class="text-xs text-bad font-sans">
+                  {{ masteryFeedbackMsg }}
                 </p>
-                <button
-                  type="button"
-                  @click="locateParagraph(currentQuestion.paragraphIndex)"
-                  class="text-xs font-serif font-bold text-brand hover:underline flex items-center gap-1 cursor-pointer"
-                >
-                  <span>← 跳转到左页依据段落批注</span>
-                </button>
               </div>
 
-              <!-- 解析推导卡片级提权 (字号 14px，行高 1.8，左侧 3px 绿边) -->
-              <div class="analysis my-2.5 text-left">
-                <div class="font-bold text-ok text-xs sm:text-sm mb-1">【解析推导】</div>
+              <!-- 可点击回跳的原文引文证据块 -->
+              <SourceQuoteBlock
+                :quoteText="groundingMap[currentQuestionIndex]?.matchedSnippet || currentQuestion.quote"
+                :paragraphIndex="groundingMap[currentQuestionIndex]?.matchedParagraph ?? currentQuestion.paragraphIndex"
+                :confidenceScore="groundingMap[currentQuestionIndex]?.confidence ?? currentQuestion.confidence"
+                :isDark="isDark"
+                @locate="(idx) => locateParagraph(idx, currentQuestion?.quote || '')"
+              />
+
+              <!-- 解析推导 -->
+              <div class="analysis my-2 text-left">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="font-bold text-ok text-xs sm:text-sm">【原文解析】</span>
+                  <button
+                    type="button"
+                    @click="handleResetCurrentMastery"
+                    class="text-[11px] text-theme-muted hover:text-bad underline cursor-pointer"
+                  >
+                    重置该考点掌握度
+                  </button>
+                </div>
                 <div class="text-xs sm:text-sm text-text-1 leading-relaxed">
-                  <KaTeXFormula :content="currentQuestion.explanation" />
+                  <KaTeXFormula :content="currentQuestion.explanation" :richText="true" />
                 </div>
               </div>
             </div>
           </div>
 
-          <!-- 底部主操作区 (核验 / 下一题) -->
-          <div class="pt-3 mt-2 border-t border-theme-border/40 flex items-center justify-between">
-            <!-- 左侧翻题快捷导航：未提交时可翻题；提交后隐藏避免重复 -->
-            <div v-if="!questionSubmitted[currentQuestionIndex]" class="flex items-center gap-2 text-xs text-theme-muted">
+          <!-- 底部主操作区 -->
+          <div
+            v-if="currentQuestion"
+            class="pt-3 mt-2 border-t border-theme-border/40 flex items-center justify-between"
+          >
+            <div class="flex items-center gap-2 text-xs text-theme-muted">
               <button
                 type="button"
                 :disabled="currentQuestionIndex === 0"
@@ -677,7 +839,7 @@ onMounted(() => {
               <span class="opacity-40">|</span>
               <button
                 type="button"
-                :disabled="currentQuestionIndex === QUESTIONS.length - 1"
+                :disabled="currentQuestionIndex === questions.length - 1"
                 @click="selectQuestion(currentQuestionIndex + 1)"
                 class="hover:text-theme-ink disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer flex items-center gap-0.5"
               >
@@ -685,42 +847,28 @@ onMounted(() => {
                 <ChevronRight class="w-3.5 h-3.5" />
               </button>
             </div>
-            <!-- 提交后左侧仅保留低调的上一题按钮 -->
-            <div v-else class="flex items-center">
-              <button
-                v-if="currentQuestionIndex > 0"
-                type="button"
-                @click="selectQuestion(currentQuestionIndex - 1)"
-                class="text-xs text-text-2 hover:text-text-1 flex items-center gap-1 cursor-pointer px-2 py-1 rounded-none border border-theme-border/60 hover:bg-theme-card-subtle"
-              >
-                <ChevronLeft class="w-3.5 h-3.5" />
-                <span>上一题</span>
-              </button>
-            </div>
 
-            <!-- 右侧核心按钮 -->
             <div>
-              <!-- 若已答对：展示“下一题 ->”或“查看掌握度分析” -->
               <button
-                v-if="masteredStatus[currentQuestionIndex]"
+                v-if="answerCorrectMap[currentQuestionIndex]"
                 type="button"
                 @click="handleNextQuestionOrFinish"
                 class="btn-dossier-primary px-5 py-2.5 gap-2"
               >
-                <span>{{ currentQuestionIndex < QUESTIONS.length - 1 ? '下一题' : '查看掌握度分析' }}</span>
+                <span>{{ currentQuestionIndex < questions.length - 1 ? '下一题' : '查看掌握度分析' }}</span>
                 <ArrowRight class="w-3.5 h-3.5" />
               </button>
 
-              <!-- 若未核验或作答有误：展示“核验本作答” / “重新核验” -->
               <button
                 v-else
                 type="button"
+                :disabled="isSubmitting"
                 @click="handleSubmitCurrent"
-                class="btn-dossier-primary px-5 py-2.5 gap-2"
+                class="btn-dossier-primary px-5 py-2.5 gap-2 disabled:opacity-60"
               >
-                <RotateCcw v-if="questionSubmitted[currentQuestionIndex] && !masteredStatus[currentQuestionIndex]" class="w-3.5 h-3.5" />
+                <RotateCcw v-if="questionSubmitted[currentQuestionIndex] && !answerCorrectMap[currentQuestionIndex]" class="w-3.5 h-3.5" />
                 <Send v-else class="w-3.5 h-3.5" />
-                <span>{{ questionSubmitted[currentQuestionIndex] && !masteredStatus[currentQuestionIndex] ? '重新核验本作答' : '核验本作答' }}</span>
+                <span>{{ isSubmitting ? '正在核验记分...' : questionSubmitted[currentQuestionIndex] ? '重新核验本作答' : '核验本作答' }}</span>
               </button>
             </div>
           </div>
@@ -728,30 +876,50 @@ onMounted(() => {
 
         <!-- 右页脚 -->
         <template #right-footer>
-          <span class="text-xs text-theme-muted tracking-wider font-serif">考点核验与溯源练习</span>
-          <span class="book-page-number font-serif font-bold text-xs text-theme-muted tracking-widest">· 19 ·</span>
+          <span class="text-xs text-theme-muted tracking-wider font-serif">考点核验与掌握度实时落库</span>
+          <span class="book-page-number font-serif font-bold text-xs text-theme-muted tracking-widest">
+            · {{ currentQuestionIndex + 1 }} / {{ Math.max(1, questions.length) }} ·
+          </span>
         </template>
 
-        <!-- 侧切口标签 -->
+        <!-- 侧切口索引标签（滑动窗口最多 10 项） -->
         <template #fore-edge>
           <nav class="book-fore-edge-tabs hidden xl:flex" aria-label="考点题号快速索引">
             <button
-              v-for="(q, idx) in QUESTIONS"
-              :key="q.id"
+              v-for="idx in visibleForeEdgeIndices"
+              :key="questions[idx].id"
               type="button"
               @click="selectQuestion(idx)"
               class="book-fore-edge-tab"
               :class="{
                 'is-active': currentQuestionIndex === idx,
-                'is-mastered': masteredStatus[idx]
+                'is-mastered': answerCorrectMap[idx] || questions[idx].mastered
               }"
-              :title="`第 ${idx + 1} 题：${q.knowledgeTitle}`"
+              :title="`第 ${idx + 1} 题：${questions[idx].knowledgeTitle}`"
             >
-              <span>§ {{ idx + 1 }}</span>
+              <span>§{{ idx + 1 }}</span>
             </button>
           </nav>
         </template>
       </StudyBookChassis>
+    </main>
+
+    <!-- 空资料库引导 -->
+    <main v-else class="flex-1 min-h-0 w-full p-6 flex items-center justify-center">
+      <div class="max-w-md w-full p-8 border border-theme-border bg-theme-card text-center space-y-3">
+        <BookOpen class="w-8 h-8 mx-auto text-theme-accent" />
+        <h3 class="text-base font-serif font-bold text-theme-ink">暂无可研读的学习资料</h3>
+        <p class="text-xs font-sans text-theme-secondary">
+          当前账号下尚无已入库讲义，请先前往解析工坊导入第一份 Markdown 讲义。
+        </p>
+        <button
+          type="button"
+          @click="router.push('/studio')"
+          class="btn-dossier-primary px-5 py-2 mx-auto"
+        >
+          前往解析工坊
+        </button>
+      </div>
     </main>
 
     <!-- 考点大纲树与答题卡抽屉弹层 -->
@@ -760,9 +928,7 @@ onMounted(() => {
       class="dossier-modal-backdrop"
       @click.self="isDrawerOpen = false"
     >
-      <div
-        class="dossier-modal-dialog max-w-lg p-6 space-y-4"
-      >
+      <div class="dossier-modal-dialog max-w-lg p-6 space-y-4">
         <div class="flex items-center justify-between pb-3 border-b border-theme-border/60">
           <div class="flex items-center gap-4">
             <button
@@ -772,7 +938,9 @@ onMounted(() => {
               :class="activeDrawerTab === 'sheet' ? 'border-brand text-brand' : 'border-transparent text-text-3 hover:text-text-1'"
             >
               <span>答题卡</span>
-              <span class="text-[10px] font-mono px-1.5 py-0.2 rounded-none bg-theme-border/40">{{ answeredCount }}/{{ QUESTIONS.length }}</span>
+              <span class="text-[11px] font-mono px-1.5 py-0.2 rounded-none bg-theme-border/40">
+                {{ answeredCount }}/{{ questions.length }}
+              </span>
             </button>
             <button
               type="button"
@@ -781,17 +949,25 @@ onMounted(() => {
               :class="activeDrawerTab === 'tree' ? 'border-brand text-brand' : 'border-transparent text-text-3 hover:text-text-1'"
             >
               <span>考点大纲</span>
-              <span class="text-[10px] font-mono px-1.5 py-0.2 rounded-none bg-theme-border/40">6 考点</span>
+              <span class="text-[11px] font-mono px-1.5 py-0.2 rounded-none bg-theme-border/40">
+                {{ knowledgeNodes.length }} 考点
+              </span>
             </button>
           </div>
 
           <div class="flex items-center gap-3">
             <div v-if="activeDrawerTab === 'tree'" class="flex items-center gap-1.5 text-[11px] font-mono">
-              <span class="px-2 py-0.5 rounded-none border border-ok/30 bg-ok-bg text-ok font-bold text-[10px]">3 达标</span>
-              <span class="px-2 py-0.5 rounded-none border border-warn/30 bg-warn-bg text-warn font-bold text-[10px]">3 待加强</span>
+              <span class="px-2 py-0.5 rounded-none border border-ok/30 bg-ok-bg text-ok font-bold">
+                {{ masteredNodeCount }} 达标
+              </span>
+              <span class="px-2 py-0.5 rounded-none border border-warn/30 bg-warn-bg text-warn font-bold">
+                {{ weakNodeCount }} 待加强
+              </span>
             </div>
             <div v-else class="text-xs font-serif text-text-2">
-              <span>已掌握</span> <span class="font-bold text-brand font-mono">{{ completedMasteredCount }}</span> <span>/ {{ QUESTIONS.length }}</span>
+              <span>已掌握</span>
+              <span class="font-bold text-brand font-mono ml-1">{{ completedMasteredCount }}</span>
+              <span>/ {{ questions.length }}</span>
             </div>
             <button
               type="button"
@@ -816,8 +992,8 @@ onMounted(() => {
           />
           <KnowledgeTree
             v-else
-            :nodes="DEFAULT_KNOWLEDGE_NODES"
-            :activeNodeId="'k' + (currentQuestionIndex + 1)"
+            :nodes="knowledgeNodes"
+            :activeNodeId="currentQuestion?.knowledgeId"
             :isDark="isDark"
             :hideHeader="true"
             @selectNode="handleSelectNode"
@@ -831,27 +1007,6 @@ onMounted(() => {
 <style scoped>
 @reference "../../index.css";
 
-/* 学术朱砂/古董金印章 (Academic Seal Stamp) */
-.academic-seal-stamp {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 3px 10px;
-  border: 2px solid var(--color-accent);
-  outline: 1px dashed var(--color-accent);
-  outline-offset: -4px;
-  color: var(--color-accent);
-  font-family: serif;
-  font-size: 11px;
-  font-weight: 900;
-  letter-spacing: 0.15em;
-  border-radius: 0;
-  transform: rotate(-3deg);
-  background-color: var(--brand-soft);
-  user-select: none;
-}
-
-/* 书本右侧切口索引标签 (真实物理书切边) */
 .book-fore-edge-tabs {
   position: absolute;
   top: 48px;
@@ -863,7 +1018,7 @@ onMounted(() => {
 
 .book-fore-edge-tab {
   width: 28px;
-  height: 38px;
+  height: 36px;
   background-color: var(--bg-card-subtle);
   border: 1px solid var(--border-strong);
   border-left: none;

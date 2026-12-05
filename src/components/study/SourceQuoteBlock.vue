@@ -37,7 +37,7 @@ const handleLocate = () => {
     <div class="flex items-center justify-between gap-2 mb-1.5 select-none">
       <div class="flex items-center gap-1.5 text-xs font-serif font-bold text-theme-accent">
         <Quote class="w-3.5 h-3.5 shrink-0 rotate-180" />
-        <span>讲义文献证据 · 第 {{ paragraphIndex }} 段</span>
+        <span>讲义文献证据 · 第 §{{ paragraphIndex + 1 }} 段</span>
       </div>
 
       <div class="flex items-center gap-2">

@@ -1,26 +1,26 @@
 /**
- * 用户认证与系统 API
- * 对接 Java 后端 UserController (/user/login)
+ * 用户认证与账户 API
+ * 对接 Spring Boot UserController (/api/users)
  */
 
-import { request } from '../utils/request';
+import { request, type RequestConfig, type StandardApiResponse } from '../utils/request';
 
-/**
- * 登录请求体入参 DTO
- */
 export interface LoginParams {
   username: string;
   password: string;
 }
 
-/**
- * 登录成功脱敏用户信息 VO
- */
+export interface RegisterParams {
+  username: string;
+  password: string;
+  nickname?: string;
+  email?: string;
+}
+
 export interface UserData {
   id?: number | string;
   username?: string;
   userName?: string;
-  password?: null | string;
   nickname?: string;
   nickName?: string;
   name?: string;
@@ -33,19 +33,18 @@ export interface UserData {
   [key: string]: any;
 }
 
-/**
- * 登录统一响应结果
- */
+export interface LoginPayload {
+  token: string;
+  user: UserData;
+}
+
 export interface LoginResponse {
   code: number;
   msg?: string;
-  data: UserData | string | null;
+  data: LoginPayload | UserData | string | null;
   [key: string]: any;
 }
 
-/**
- * 服务端探案服务健康状态检查结果
- */
 export interface HealthCheckResult {
   status: string;
   geminiConfigured: boolean;
@@ -55,21 +54,36 @@ export interface HealthCheckResult {
 
 /**
  * 用户登录接口
- * POST http://localhost:8080/user/login
- *
- * @param params 登录凭证（用户名与密码）
- * @returns 统一返回结果（含脱敏用户信息与操作状态）
+ * POST /api/users/login
  */
 export function login(params: LoginParams): Promise<LoginResponse> {
-  return request.post<LoginResponse>('/user/login', params, { skipAuth: true });
+  return request.post<LoginResponse>('/users/login', params, { skipAuth: true });
 }
 
 /**
  * 用户注册接口
- * POST http://localhost:8080/user/register
+ * POST /api/users/register
  */
-export function register(params: { username: string; password: string; nickname?: string }): Promise<LoginResponse> {
-  return request.post<LoginResponse>('/user/register', params, { skipAuth: true });
+export function register(params: RegisterParams): Promise<LoginResponse> {
+  return request.post<LoginResponse>('/users/register', params, { skipAuth: true });
+}
+
+/**
+ * 获取当前登录用户脱敏信息
+ * GET /api/users/me
+ */
+export async function getCurrentUser(config?: RequestConfig): Promise<UserData> {
+  const res = await request.get<StandardApiResponse<UserData>>('/users/me', config);
+  return res.data;
+}
+
+/**
+ * 按 ID 查询用户脱敏信息
+ * GET /api/users/{id}
+ */
+export async function getUserById(id: number): Promise<UserData> {
+  const res = await request.get<StandardApiResponse<UserData>>(`/users/${id}`);
+  return res.data;
 }
 
 /**
@@ -79,15 +93,15 @@ export const loginApi = login;
 export const registerApi = register;
 
 /**
- * 触发 401 Unauthorized 测试接口（验证自动拦截与弹窗流程）
+ * 触发 401 鉴权测试接口
  */
 export function test401Api(): Promise<any> {
-  return request.get('/api/auth/test-401');
+  return request.get('/mastery/overview', { skipAuth: true });
 }
 
 /**
- * 服务端探案服务健康状态检查
+ * 兼容旧版健康检查调用
  */
 export function checkHealthApi(): Promise<HealthCheckResult> {
-  return request.get<HealthCheckResult>('/api/health', undefined, { skipAuth: true });
+  return request.get<HealthCheckResult>('/health', undefined, { skipAuth: true });
 }

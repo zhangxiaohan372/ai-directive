@@ -20,7 +20,7 @@ const route = useRoute();
 const router = useRouter();
 
 const { themeMode, toggleTheme } = useTheme();
-const { currentUser, trigger401, openLogin } = useAuth();
+const { currentUser, isAuthenticated, trigger401, openLogin } = useAuth();
 
 const isDark = computed(() => themeMode.value === 'dark');
 const isMuted = ref(sound.getIsMuted());
@@ -72,7 +72,7 @@ const handleToggleAudio = () => {
 
 <template>
   <header
-    class="h-16 px-4 sm:px-8 border-b border-theme-border bg-theme-card/95 flex items-center justify-between shrink-0 sticky top-0 z-40 backdrop-blur-md transition-colors duration-300 font-serif select-none"
+    class="h-16 px-4 sm:px-6 lg:px-8 gap-2 lg:gap-4 border-b border-theme-border bg-theme-card/95 flex items-center justify-between shrink-0 sticky top-0 z-40 backdrop-blur-md transition-colors duration-300 font-serif select-none"
   >
     <!-- Left: Brand Logo & Title -->
     <div class="flex items-center gap-2.5 sm:gap-3 shrink-0">
@@ -92,7 +92,7 @@ const handleToggleAudio = () => {
             <span class="font-serif font-black text-sm sm:text-base text-theme-ink tracking-wide leading-none block">
               墨简研习
             </span>
-            <span class="hidden md:inline font-serif font-bold text-xs text-theme-accent">
+            <span class="hidden xl:inline font-serif font-bold text-xs text-theme-accent">
               · DocuLearn
             </span>
           </div>
@@ -104,13 +104,13 @@ const handleToggleAudio = () => {
     </div>
 
     <!-- Center: Global Nav Tabs (Warm Pill Style) -->
-    <nav class="flex items-center gap-1 sm:gap-2 overflow-x-auto no-scrollbar py-1 px-1 text-xs sm:text-sm font-serif">
+    <nav class="nav-no-scrollbar flex items-center gap-1 lg:gap-1.5 overflow-x-auto py-1 px-1 text-xs sm:text-sm font-serif min-w-0">
       <button
         v-for="tab in NAV_TABS"
         :key="tab.path"
         type="button"
         @click="handleNavClick(tab)"
-        class="flex items-center gap-1.5 px-3 py-1.5 rounded-none transition-all cursor-pointer shrink-0"
+        class="flex items-center gap-1 px-2 lg:px-3 py-1.5 rounded-none transition-all cursor-pointer shrink-0 whitespace-nowrap"
         :class="[
           isTabActive(tab)
             ? 'font-bold bg-theme-card-subtle text-theme-accent shadow-xs'
@@ -189,13 +189,16 @@ const handleToggleAudio = () => {
         type="button"
         @click="openLogin"
         class="flex items-center gap-1.5 pl-1 pr-2 py-0.5 rounded-none border border-theme-border/60 bg-theme-surface hover:border-theme-accent transition cursor-pointer active:scale-95 shadow-xs"
-        :title="`当前研学身份：${currentUser?.name || '研读学员'} - 点击切换或验证`"
+        :title="isAuthenticated ? `当前研学身份：${currentUser?.name} (${currentUser?.badgeNo}) - 点击管理会话` : '点击登录以同步后端真实讲义库'"
       >
         <div
           class="w-6 h-6 rounded-none bg-theme-accent text-theme-on-accent flex items-center justify-center text-xs shrink-0 font-serif font-bold shadow-xs"
         >
-          {{ currentUser?.initials || '张' }}
+          {{ isAuthenticated ? (currentUser?.initials || '学') : '登' }}
         </div>
+        <span class="hidden md:inline text-xs font-serif font-bold text-theme-ink max-w-20 truncate">
+          {{ isAuthenticated ? (currentUser?.name || currentUser?.badgeNo) : '请登录' }}
+        </span>
         <ChevronDown class="w-3 h-3 text-theme-muted" />
       </button>
     </div>
@@ -219,5 +222,14 @@ const handleToggleAudio = () => {
 
 .portal-profile-btn {
   @apply flex items-center gap-2 px-2 py-1 rounded-none border border-theme-border bg-theme-surface text-theme-ink hover:border-theme-accent transition cursor-pointer active:scale-95 shadow-xs;
+}
+
+.nav-no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.nav-no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 </style>

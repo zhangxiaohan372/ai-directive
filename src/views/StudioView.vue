@@ -7,9 +7,13 @@ import { sound } from '../utils/audio';
 const router = useRouter();
 const { themeMode } = useTheme();
 
-const onConfirmAndStudy = () => {
+const onConfirmAndStudy = (materialId?: number) => {
   sound.playClueFound();
-  router.push('/study');
+  if (materialId !== undefined && materialId !== null) {
+    router.push({ path: '/study', query: { materialId: String(materialId) } });
+  } else {
+    router.push('/study');
+  }
 };
 
 const onBackToPortal = () => {
@@ -20,7 +24,6 @@ const onBackToPortal = () => {
 
 <template>
   <div class="h-full w-full flex-1 min-h-0 flex flex-col font-serif select-none bg-theme-desk text-theme-ink overflow-hidden">
-    <!-- Main Workspace -->
     <main class="flex-1 min-h-0 flex flex-col overflow-hidden">
       <MaterialExtractWorkspace
         :themeMode="themeMode"

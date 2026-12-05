@@ -14,7 +14,7 @@ const route = useRoute();
 const router = useRouter();
 const { themeMode, toggleTheme } = useTheme();
 const { storySubtitle, roomState } = useGameState();
-const { openLogin } = useAuth();
+const { openLogin, verifySession } = useAuth();
 
 // 答题研读沉浸模式下隐藏顶栏，独占全屏物理书本视野
 const isFocusMode = computed(() => route.path === '/game' || route.path === '/study');
@@ -38,6 +38,8 @@ onMounted(() => {
   }
   if (params.get('login') === '1') {
     openLogin();
+  } else {
+    void verifySession();
   }
 });
 </script>

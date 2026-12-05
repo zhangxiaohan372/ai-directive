@@ -8,6 +8,7 @@ interface Props {
   stampText?: string;
   academicTheme?: 'math' | 'cs' | 'network' | 'econ' | 'linear-algebra';
   masteryRate?: number;
+  pageMeta?: string;
   isDark?: boolean;
   variant?: 'standard' | 'book3d';
 }
@@ -16,9 +17,32 @@ const props = withDefaults(defineProps<Props>(), {
   serialCode: 'DOC-01',
   stampText: '核心讲义',
   academicTheme: 'math',
-  masteryRate: 80,
+  masteryRate: 0,
+  pageMeta: '',
   isDark: false,
   variant: 'standard',
+});
+
+const displayShortTitle = computed(() => {
+  const clean = (props.title || '').replace(/[《》]/g, '').trim();
+  if (!clean) return themeInfo.value.shortTitle;
+  return clean.length > 16 ? `${clean.slice(0, 16)}…` : clean;
+});
+
+const displayCategory = computed(() => {
+  const clean = (props.category || '').trim();
+  if (!clean) return themeInfo.value.discipline;
+  return clean.length > 18 ? `${clean.slice(0, 18)}…` : clean;
+});
+
+const displayBadge = computed(() => {
+  const clean = (props.category || '').trim();
+  if (!clean) return themeInfo.value.badge;
+  if (clean.includes('设计模式') || clean.includes('架构')) return '软件工程';
+  if (clean.includes('数学') || clean.includes('代数')) return '数学';
+  if (clean.includes('网络')) return '网络';
+  if (clean.includes('经济')) return '经济';
+  return clean.slice(0, 4);
 });
 
 const themeInfo = computed(() => {
@@ -88,15 +112,15 @@ const themeInfo = computed(() => {
 
     <!-- 顶部：学科分类徽章 -->
     <div class="flex items-center justify-start pl-1 relative z-10">
-      <span class="cover-badge text-[11px] font-serif font-medium px-2 py-0.5 rounded-none tracking-wider" :class="themeInfo.badgeVariant">
-        {{ themeInfo.badge }}
+      <span class="cover-badge text-[11px] font-serif font-medium px-2 py-0.5 rounded-none tracking-wider truncate max-w-full" :class="themeInfo.badgeVariant">
+        {{ displayBadge }}
       </span>
     </div>
 
     <!-- 中部：典雅学术微图谱 (Minimal Academic Schematics) -->
     <div class="my-auto pl-1 flex flex-col items-center justify-center relative z-10 py-1">
-      <h4 class="font-serif font-black text-sm tracking-widest mb-3 text-center leading-tight">
-        {{ themeInfo.shortTitle }}
+      <h4 class="font-serif font-black text-xs sm:text-sm tracking-wide mb-3 text-center leading-snug line-clamp-2 px-1">
+        {{ displayShortTitle }}
       </h4>
 
       <!-- 矢量几何学术插图 -->
@@ -172,24 +196,24 @@ const themeInfo = computed(() => {
     </div>
 
     <!-- 讲义核心学科名与标识徽记 -->
-    <div class="my-auto pl-3 pr-2 flex items-center justify-between">
-      <div>
-        <div class="text-[11px] font-sans text-theme-muted tracking-wide mb-0.5">
-          {{ themeInfo.discipline }}
+    <div class="my-auto pl-3 pr-2 flex items-center justify-between gap-2">
+      <div class="min-w-0 flex-1">
+        <div class="text-[11px] font-sans text-theme-muted tracking-wide mb-0.5 truncate">
+          {{ displayCategory }}
         </div>
-        <h3 class="font-serif font-black text-base tracking-wider text-theme-ink">
-          {{ themeInfo.shortTitle }}
+        <h3 class="font-serif font-black text-sm sm:text-base tracking-wide text-theme-ink line-clamp-2 leading-snug">
+          {{ displayShortTitle }}
         </h3>
       </div>
-      <div class="cover-badge px-2 py-0.5 rounded-none text-[11px] font-serif font-bold" :class="themeInfo.badgeVariant">
-        {{ themeInfo.badge }}
+      <div class="cover-badge px-2 py-0.5 rounded-none text-[11px] font-serif font-bold shrink-0" :class="themeInfo.badgeVariant">
+        {{ displayBadge }}
       </div>
     </div>
 
     <!-- 底部学科分类与页标 -->
     <div class="flex items-center justify-between pl-3 pt-2 border-t border-theme-border/40 text-[11px] text-theme-muted">
       <span>文献档案 · {{ serialCode }}</span>
-      <span class="font-mono text-[11px]">P. 01-24</span>
+      <span class="font-mono text-[11px]">{{ pageMeta || '已入库' }}</span>
     </div>
   </div>
 </template>

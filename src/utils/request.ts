@@ -1,10 +1,9 @@
 /**
- * AI Detective 全局网络请求层 (基于 Axios)
- * 具备生产级工业化体验：
- * 1. 统一配置 Axios 实例 (BaseURL、15s 超时熔断)
- * 2. 请求拦截器：自动读取并注入本地 localStorage 侦探凭据 (Bearer Token)
- * 3. 响应拦截器：自动解包 response.data，统一错误模型 ApiError
- * 4. 401 权限失效机制：自动捕获 HTTP 401 并广播 triggerUnauthorized 调起绝密核验弹窗
+ * DocuLearn 全局网络请求层 (基于 Axios)
+ * 1. 统一配置 Axios 实例 (BaseURL=/api 走 Vite 代理，15s 超时熔断)
+ * 2. 请求拦截器：自动读取共用常量 AUTH_TOKEN_KEY 并注入 Authorization: Bearer <JWT>
+ * 3. 响应拦截器：解包 response.data，同时兼容 HTTP 401 与 Spring Boot Result.code !== 200 业务异常
+ * 4. 401 权限失效机制：自动广播 triggerUnauthorized 调起重新登录弹窗
  * 5. TypeScript 全量泛型支持
  */
 
@@ -16,6 +15,16 @@ import axios, {
   AxiosError,
 } from 'axios';
 
+export const AUTH_TOKEN_KEY = 'doculearn_auth_token';
+export const AUTH_USER_KEY = 'doculearn_auth_user';
+export const LEGACY_AUTH_TOKEN_KEY = 'ai_detective_auth_token';
+export const LEGACY_AUTH_USER_KEY = 'ai_detective_auth_user';
+
+export function getStoredAuthToken(): string | null {
+  if (typeof localStorage === 'undefined') return null;
+  return localStorage.getItem(AUTH_TOKEN_KEY) || localStorage.getItem(LEGACY_AUTH_TOKEN_KEY);
+}
+
 // 扩展 Axios 配置参数
 export interface RequestConfig<D = any> extends AxiosRequestConfig<D> {
   skipAuth?: boolean;
@@ -25,7 +34,8 @@ export interface RequestConfig<D = any> extends AxiosRequestConfig<D> {
 export interface StandardApiResponse<T = any> {
   success?: boolean;
   code?: number;
-  data?: T;
+  msg?: string;
+  data: T;
   error?: string;
   message?: string;
   [key: string]: any;
@@ -57,7 +67,7 @@ export function onUnauthorized(handler: UnauthorizedHandler): () => void {
   };
 }
 
-export function triggerUnauthorized(reason = '侦探身份认证签名已过期 (HTTP 401 Unauthorized)'): void {
+export function triggerUnauthorized(reason = '研学身份认证凭证已过期，请重新核验登录 (HTTP 401 Unauthorized)'): void {
   unauthorizedHandlers.forEach((handler) => {
     try {
       handler(reason);
@@ -89,12 +99,9 @@ service.interceptors.request.use(
       config.url = config.url.replace(/^\/api/, '');
     }
 
-    // 自动挂载侦探 Bearer Token
+    // 自动挂载 JWT Bearer Token（优先读取 doculearn_auth_token，兼容旧键）
     if (!config.skipAuth) {
-      const token =
-        typeof localStorage !== 'undefined'
-          ? localStorage.getItem('ai_detective_auth_token')
-          : null;
+      const token = getStoredAuthToken();
       if (token && config.headers) {
         config.headers.set('Authorization', `Bearer ${token}`);
       }
@@ -109,10 +116,26 @@ service.interceptors.request.use(
 // 响应拦截器
 service.interceptors.response.use(
   (response: AxiosResponse) => {
-    // 自动解包 response.data，方便调用方直接获取业务数据
-    return response.data;
+    const res = response.data;
+    const reqConfig = response.config as RequestConfig | undefined;
+
+    // 兼容 Spring Boot 后端统一 Result<T> 包装（HTTP 200 + 业务 code=401/400/404/409/500）
+    if (res && typeof res === 'object' && 'code' in res && res.code !== 200 && res.code !== 0) {
+      const bizCode = Number(res.code) || 500;
+      const message = res.msg || res.message || res.error || '业务请求失败';
+
+      if (bizCode === 401 && !reqConfig?.skipErrorHandler) {
+        triggerUnauthorized(message || '研学身份认证凭证已过期，请重新登录');
+      }
+
+      return Promise.reject(new ApiError(message, bizCode, bizCode, res));
+    }
+
+    // 自动解包 response.data，方便调用方直接获取业务结果
+    return res;
   },
   (error: AxiosError<any>) => {
+    const reqConfig = error.config as RequestConfig | undefined;
     const status = error.response?.status || (error.code === 'ECONNABORTED' ? 408 : 500);
     const responseData = error.response?.data;
     const message =
@@ -120,11 +143,11 @@ service.interceptors.response.use(
       responseData?.error ||
       responseData?.message ||
       (error.code === 'ECONNABORTED' ? '请求超时 (15000ms)，请检查网络连接' : error.message) ||
-      '网络请求异常，无法连接至调查总署服务器';
+      '网络请求异常，无法连接至后端服务';
 
-    // 401 状态自动触发全局身份失效机制
-    if (status === 401) {
-      triggerUnauthorized(message || '侦探身份核验失效，请重新出示警号凭证');
+    // HTTP 401 自动触发全局身份失效机制
+    if (status === 401 && !reqConfig?.skipErrorHandler) {
+      triggerUnauthorized(message || '研学身份核验失效，请重新登录');
     }
 
     const apiError = new ApiError(
@@ -172,7 +195,10 @@ requestHandler.get = function <T = any>(
 ): Promise<T> {
   if (
     paramsOrConfig &&
-    ('params' in paramsOrConfig || 'headers' in paramsOrConfig || 'skipAuth' in paramsOrConfig)
+    ('params' in paramsOrConfig ||
+      'headers' in paramsOrConfig ||
+      'skipAuth' in paramsOrConfig ||
+      'skipErrorHandler' in paramsOrConfig)
   ) {
     return service.get<any, T>(url, paramsOrConfig as AxiosRequestConfig) as unknown as Promise<T>;
   }
