@@ -25,9 +25,9 @@ import {
 } from './useMaterialExtractor';
 import { sound } from '../../utils/audio';
 import { useAuth } from '../../composables/useAuth';
-import { listCourses, createCourse, type CourseItem } from '../../api/courses';
+import { useStudyContext } from '../../composables/useStudyContext';
+import { createCourse, type CourseItem } from '../../api/courses';
 import {
-  listMaterials,
   getMaterialDetail,
   importMarkdownMaterial,
   type MaterialSummary,
@@ -52,6 +52,18 @@ const emit = defineEmits<{
 
 const route = useRoute();
 const { isAuthenticated, openLogin } = useAuth();
+const {
+  courses,
+  materials: existingMaterials,
+  activeCourseId: globalActiveCourseId,
+  activeMaterialId: globalActiveMaterialId,
+  ensureCatalog,
+  refreshCatalog,
+  setActiveMaterial,
+  setActiveCourse,
+  upsertCourse,
+  upsertMaterial,
+} = useStudyContext();
 const isDark = computed(() => props.themeMode === 'dark');
 
 // 预设范例文献手稿（仅在切换到「学术范本」时载入，不再误填在空课程下）
@@ -94,9 +106,7 @@ const SAMPLE_DOCS = [
   },
 ];
 
-// ── 后端课程与既有资料状态 ──
-const courses = ref<CourseItem[]>([]);
-const existingMaterials = ref<MaterialSummary[]>([]);
+// ── 后端课程与既有资料状态（课程与讲义目录共享全局上下文） ──
 const selectedCourseId = ref<number | null>(null);
 const selectedExistingId = ref<number | null>(null);
 
@@ -217,6 +227,8 @@ async function loadExistingMaterial(materialId: number) {
     showAddKpForm.value = false;
     editingKpId.value = null;
     kpVerifyMap.value = {};
+    // 同步回写全局当前在读讲义与课程
+    setActiveMaterial(detail.id, { courseId: detail.courseId });
     statusNotice.value = `已从数据库载入「${detail.title}」（${detail.paragraphCount} 段 / ${detail.knowledgeCount} 个知识点）。`;
   } catch (err: any) {
     statusError.value = err?.message || '载入资料详情失败';
@@ -240,6 +252,7 @@ async function syncWorkspaceForCourse(courseId: number | null, preserveCustomDra
   // 若用户正在撰写自定义草稿（上传了本地文件或手动输入了内容），切换归档课程时保留草稿
   if (preserveCustomDraft && !isPersistedMode.value && hasCustomDraft.value) {
     selectedExistingId.value = null;
+    setActiveCourse(courseId, { autoSelectFirstMaterial: false });
     statusNotice.value = `已将当前草稿的目标归档课程切换至${courseLabel}，点击「后端解析并落库」即可保存到该课程。`;
     return;
   }
@@ -247,11 +260,14 @@ async function syncWorkspaceForCourse(courseId: number | null, preserveCustomDra
   const matsInCourse = existingMaterials.value.filter((m) => m.courseId === courseId);
   if (matsInCourse.length > 0) {
     inputSourceTab.value = 'existing';
-    selectedExistingId.value = matsInCourse[0].id;
-    await loadExistingMaterial(matsInCourse[0].id);
+    const preferredMat =
+      matsInCourse.find((m) => m.id === globalActiveMaterialId.value) || matsInCourse[0];
+    selectedExistingId.value = preferredMat.id;
+    await loadExistingMaterial(preferredMat.id);
   } else {
     resetToCleanDraft();
     inputSourceTab.value = 'upload';
+    setActiveCourse(courseId, { autoSelectFirstMaterial: true });
     statusNotice.value = `${courseLabel}尚无已入库讲义：请上传本地文件、粘贴正文，或切换「学术范本」体验后点击落库。`;
   }
 }
@@ -316,10 +332,9 @@ async function loadWorkspaceMeta() {
     return;
   }
   try {
-    const [courseList, matList] = await Promise.all([listCourses(), listMaterials()]);
-    courses.value = courseList;
-    existingMaterials.value = matList;
+    await ensureCatalog();
 
+    // 优先级 1：URL 显式指定 materialId
     const qMatId = Number(route.query.materialId);
     if (Number.isFinite(qMatId) && qMatId > 0) {
       inputSourceTab.value = 'existing';
@@ -328,13 +343,31 @@ async function loadWorkspaceMeta() {
       return;
     }
 
+    // 优先级 2：URL 显式指定 courseId
     const qCourseId = Number(route.query.courseId);
-    if (Number.isFinite(qCourseId) && qCourseId > 0 && courseList.some((c) => c.id === qCourseId)) {
+    if (Number.isFinite(qCourseId) && qCourseId > 0 && courses.value.some((c) => c.id === qCourseId)) {
       await syncWorkspaceForCourse(qCourseId, false);
       return;
     }
 
-    // 默认优先选中首个包含讲义的课程；若均为空则选中首个课程并进入空白上传态
+    // 优先级 3：全局「当前在读」讲义（与其他 Tab 打开同一本）
+    if (globalActiveMaterialId.value && globalActiveMaterialId.value > 0) {
+      inputSourceTab.value = 'existing';
+      selectedExistingId.value = globalActiveMaterialId.value;
+      await loadExistingMaterial(globalActiveMaterialId.value);
+      return;
+    }
+
+    // 优先级 4：全局「当前课程」（例如空课程）
+    if (
+      globalActiveCourseId.value &&
+      courses.value.some((c) => c.id === globalActiveCourseId.value)
+    ) {
+      await syncWorkspaceForCourse(globalActiveCourseId.value, false);
+      return;
+    }
+
+    // 兜底：优先选中首个包含讲义的课程
     const preferredCourse = sortedCourses.value[0] || null;
     if (preferredCourse) {
       await syncWorkspaceForCourse(preferredCourse.id, false);
@@ -354,7 +387,7 @@ async function handleQuickCreateCourse() {
   statusError.value = '';
   try {
     const created = await createCourse({ name });
-    courses.value = [created, ...courses.value];
+    upsertCourse(created);
     quickCourseName.value = '';
     showQuickCourseForm.value = false;
     await syncWorkspaceForCourse(created.id, true);
@@ -463,12 +496,18 @@ async function handleBackendImport(navigateAfter = false) {
     statusNotice.value = `后端解析入库成功：已归档至课程「${selectedCourse.value?.name || `#${detail.courseId}`}」，共切分 ${detail.paragraphCount} 段并提取 ${detail.knowledgeCount} 个可溯源知识点！`;
     sound.playClueFound();
 
-    // 刷新已有资料列表
-    listMaterials()
-      .then((list) => {
-        existingMaterials.value = list;
-      })
-      .catch(() => {});
+    // 立即将新落库讲义写入全局目录并设为全站「当前在读」
+    upsertMaterial({
+      id: detail.id,
+      courseId: detail.courseId,
+      title: detail.title,
+      status: detail.status,
+      wordCount: detail.wordCount,
+      knowledgeCount: detail.knowledgeCount,
+      masteryRate: 0,
+    });
+    setActiveMaterial(detail.id, { courseId: detail.courseId });
+    void refreshCatalog().catch(() => {});
 
     if (navigateAfter) {
       emit('confirmAndStudy', detail.id);
@@ -621,6 +660,16 @@ onMounted(() => {
 
 watch(isAuthenticated, (authed) => {
   if (authed) void loadWorkspaceMeta();
+});
+
+// 响应顶部 ActiveStudyBar 的全局换书：无未保存草稿时立即切换工坊展示该讲义
+watch(globalActiveMaterialId, (nextMatId) => {
+  if (!isAuthenticated.value || !nextMatId) return;
+  if (hasCustomDraft.value && !isPersistedMode.value) return;
+  if (persistedDetail.value?.id === nextMatId) return;
+  inputSourceTab.value = 'existing';
+  selectedExistingId.value = nextMatId;
+  void loadExistingMaterial(nextMatId);
 });
 </script>
 

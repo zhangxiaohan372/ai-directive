@@ -26,12 +26,11 @@ import KaTeXFormula from '../common/KaTeXFormula.vue';
 import { buildQuestionsFromMaterial, type StudyQuestionItem } from './questionBuilder';
 import { sound } from '../../utils/audio';
 import { useAuth } from '../../composables/useAuth';
+import { useStudyContext } from '../../composables/useStudyContext';
 import { verifyGrounding, type VerifyGroundingResponse } from '../../api/academic';
 import {
-  listMaterials,
   getMaterialDetail,
   type MaterialDetail,
-  type MaterialSummary,
   type MaterialParagraphItem,
 } from '../../api/materials';
 import { recordQuizMastery, deleteMastery } from '../../api/mastery';
@@ -59,10 +58,16 @@ const emit = defineEmits<{
 const route = useRoute();
 const router = useRouter();
 const { isAuthenticated, openLogin } = useAuth();
+const {
+  materials: availableMaterials,
+  activeMaterialId: globalActiveMaterialId,
+  ensureCatalog,
+  setActiveMaterial,
+  upsertMaterial,
+} = useStudyContext();
 const isDark = computed(() => props.themeMode === 'dark');
 
 // ── 真实后端资料状态 ──
-const availableMaterials = ref<MaterialSummary[]>([]);
 const activeMaterialId = ref<number | null>(null);
 const materialDetail = ref<MaterialDetail | null>(null);
 const isLoading = ref(false);
@@ -162,11 +167,16 @@ async function resolveAndLoadMaterial(targetId?: number | null) {
   loadError.value = null;
 
   try {
-    if (availableMaterials.value.length === 0) {
-      availableMaterials.value = await listMaterials();
-    }
+    await ensureCatalog();
 
-    let resolvedId = targetId ?? props.materialId ?? Number(route.query.materialId);
+    const queryMatId = Number(route.query.materialId);
+    let resolvedId =
+      (targetId && targetId > 0 ? targetId : null) ??
+      (props.materialId && props.materialId > 0 ? props.materialId : null) ??
+      (Number.isFinite(queryMatId) && queryMatId > 0 ? queryMatId : null) ??
+      globalActiveMaterialId.value ??
+      0;
+
     if (!Number.isFinite(resolvedId) || resolvedId <= 0) {
       const preferred =
         availableMaterials.value.find((m) => m.knowledgeCount > 0) || availableMaterials.value[0];
@@ -188,12 +198,20 @@ async function resolveAndLoadMaterial(targetId?: number | null) {
 
     // 若携带指定 knowledgeId，直接定位该考点
     const targetKpId = props.initialKnowledgeId ?? Number(route.query.knowledgeId);
+    let resolvedKpId: number | null = null;
     if (Number.isFinite(targetKpId) && targetKpId > 0) {
+      resolvedKpId = targetKpId;
       const foundIdx = questions.value.findIndex((q) => q.backendKnowledgeId === targetKpId);
       if (foundIdx >= 0) {
         currentQuestionIndex.value = foundIdx;
       }
     }
+
+    // 将当前加载的讲义回写为全站统一的「当前在读」讲义
+    setActiveMaterial(detail.id, {
+      courseId: detail.courseId,
+      knowledgeId: resolvedKpId,
+    });
   } catch (err: any) {
     loadError.value = err?.message || '加载学习资料与段落数据失败，请重试。';
   } finally {
@@ -204,11 +222,30 @@ async function resolveAndLoadMaterial(targetId?: number | null) {
 const handleSwitchMaterial = async (nextId: number) => {
   if (!nextId || nextId === activeMaterialId.value) return;
   sound.playPaperRustle();
+  setActiveMaterial(nextId);
   await router.replace({
     path: route.path,
     query: { ...route.query, materialId: String(nextId), knowledgeId: undefined },
   });
   await resolveAndLoadMaterial(nextId);
+};
+
+const syncCurrentMaterialMasteryToGlobal = () => {
+  if (!materialDetail.value) return;
+  const kps = materialDetail.value.knowledgePoints || [];
+  const avg =
+    kps.length > 0
+      ? Math.round(kps.reduce((sum, kp) => sum + Number(kp.masteryScore ?? 0), 0) / kps.length)
+      : 0;
+  upsertMaterial({
+    id: materialDetail.value.id,
+    courseId: materialDetail.value.courseId,
+    title: materialDetail.value.title,
+    status: materialDetail.value.status,
+    wordCount: materialDetail.value.wordCount,
+    knowledgeCount: kps.length,
+    masteryRate: avg,
+  });
 };
 
 const locateParagraph = (pIndex: number, quote?: string) => {
@@ -311,6 +348,7 @@ const handleSubmitCurrent = async () => {
     }
 
     masteryFeedbackMsg.value = `掌握度已同步入库：当前评分 ${newScore.toFixed(0)}%${newScore >= 80 ? '（已达标）' : '（待继续巩固）'}`;
+    syncCurrentMaterialMasteryToGlobal();
     emit('masteryUpdated', { knowledgeId: q.backendKnowledgeId, masteryScore: newScore });
   }
 
@@ -349,6 +387,7 @@ const handleResetCurrentMastery = async () => {
       }
     }
     masteryFeedbackMsg.value = '已重置该考点掌握度记录为 0%。';
+    syncCurrentMaterialMasteryToGlobal();
     emit('masteryUpdated', { knowledgeId: q.backendKnowledgeId, masteryScore: 0 });
     sound.playPaperRustle();
   } catch (err: any) {
@@ -411,18 +450,21 @@ watch(isAuthenticated, (authed) => {
 });
 
 watch(
-  () => [props.materialId, props.initialKnowledgeId, route.query.materialId],
+  () => [props.materialId, props.initialKnowledgeId, route.query.materialId, globalActiveMaterialId.value],
   () => {
-    if (isAuthenticated.value) {
-      const nextMatId = props.materialId ?? Number(route.query.materialId);
-      if (Number.isFinite(nextMatId) && nextMatId > 0 && nextMatId !== activeMaterialId.value) {
-        void resolveAndLoadMaterial(nextMatId);
-      } else if (props.initialKnowledgeId) {
-        const idx = questions.value.findIndex(
-          (q) => q.backendKnowledgeId === props.initialKnowledgeId
-        );
-        if (idx >= 0) selectQuestion(idx);
-      }
+    if (!isAuthenticated.value) return;
+    const queryMatId = Number(route.query.materialId);
+    const nextMatId =
+      (props.materialId && props.materialId > 0 ? props.materialId : null) ??
+      (Number.isFinite(queryMatId) && queryMatId > 0 ? queryMatId : null) ??
+      globalActiveMaterialId.value;
+    if (nextMatId && nextMatId > 0 && nextMatId !== activeMaterialId.value) {
+      void resolveAndLoadMaterial(nextMatId);
+    } else if (props.initialKnowledgeId) {
+      const idx = questions.value.findIndex(
+        (q) => q.backendKnowledgeId === props.initialKnowledgeId
+      );
+      if (idx >= 0) selectQuestion(idx);
     }
   }
 );
@@ -474,6 +516,26 @@ watch(
             />
           </div>
         </div>
+
+        <button
+          v-if="!weakOnly"
+          type="button"
+          @click="sound.playPaperRustle(); router.push('/studio')"
+          class="hidden lg:inline-flex px-2.5 py-1 text-xs border border-theme-border/70 hover:border-theme-accent bg-theme-surface hover:bg-theme-card rounded-none cursor-pointer text-theme-secondary hover:text-theme-accent transition-colors"
+          title="在资料解析工坊中管理本讲义知识点"
+        >
+          解析管理
+        </button>
+
+        <button
+          v-if="!weakOnly"
+          type="button"
+          @click="sound.playPaperRustle(); router.push('/analytics')"
+          class="hidden lg:inline-flex px-2.5 py-1 text-xs border border-theme-border/70 hover:border-theme-accent bg-theme-surface hover:bg-theme-card rounded-none cursor-pointer text-theme-secondary hover:text-theme-accent transition-colors"
+          title="查看本讲义的掌握度分析报告"
+        >
+          掌握度
+        </button>
 
         <button
           type="button"

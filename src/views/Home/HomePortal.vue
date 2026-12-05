@@ -27,8 +27,8 @@ import {
   Lock,
 } from 'lucide-vue-next';
 import { useAuth } from '../../composables/useAuth';
-import { listCourses, createCourse, type CourseItem } from '../../api/courses';
-import { listMaterials, type MaterialSummary } from '../../api/materials';
+import { useStudyContext } from '../../composables/useStudyContext';
+import { createCourse } from '../../api/courses';
 import { getMasteryOverview, type MasteryOverview, type MasteryDetailItem } from '../../api/mastery';
 
 export type AcademicTheme = 'math' | 'cs' | 'network' | 'econ' | 'linear-algebra';
@@ -70,11 +70,17 @@ const emit = defineEmits<{
 }>();
 
 const { isAuthenticated, currentUser, openLogin } = useAuth();
+const {
+  courses,
+  materials: rawMaterials,
+  activeMaterialId,
+  ensureCatalog,
+  setActiveMaterial,
+  upsertCourse,
+} = useStudyContext();
 const isDark = computed(() => props.themeMode === 'dark');
 
-// ── 真实后端数据状态 ──
-const courses = ref<CourseItem[]>([]);
-const rawMaterials = ref<MaterialSummary[]>([]);
+// ── 真实后端数据状态（课程与讲义共享全局上下文缓存） ──
 const masteryOverview = ref<MasteryOverview>({
   totalKnowledgeCount: 0,
   masteredCount: 0,
@@ -195,8 +201,12 @@ const featuredBooks = computed<StudyMaterialItem[]>(() => {
     .slice(0, 4);
 });
 
-// 继续研读主推荐资料：优先正在研习中（0 < 掌握度 < 100）或考点最全的资料
+// 继续研读主推荐资料：严格优先全局「当前在读」讲义，无记录时再回退至进行中或考点最全的资料
 const resumeMaterial = computed<StudyMaterialItem | null>(() => {
+  if (activeMaterialId.value !== null) {
+    const activeCard = materialCards.value.find((m) => m.id === activeMaterialId.value);
+    if (activeCard) return activeCard;
+  }
   const inProgress = materialCards.value.find(
     (m) => m.knowledgeCount > 0 && m.masteryRate > 0 && m.masteryRate < 100
   );
@@ -300,6 +310,7 @@ const recentActivities = computed<RecentActivityItem[]>(() => {
       timeText: formatShortTime(item.updateTime),
       onClick: () => {
         sound.playStampThud();
+        setActiveMaterial(item.materialId, { knowledgeId: item.knowledgeId });
         router.push({
           path: '/study',
           query: {
@@ -376,10 +387,8 @@ const CLOSED_LOOP_STEPS = [
   { id: 'step4', title: '持续进步', desc: '见证学术成长', icon: Trophy },
 ];
 
-async function loadDashboardData() {
+async function loadDashboardData(forceRefresh = false) {
   if (!isAuthenticated.value) {
-    courses.value = [];
-    rawMaterials.value = [];
     masteryOverview.value = {
       totalKnowledgeCount: 0,
       masteredCount: 0,
@@ -396,13 +405,10 @@ async function loadDashboardData() {
   isLoadingData.value = true;
   loadError.value = null;
   try {
-    const [courseList, materialList, overview] = await Promise.all([
-      listCourses(),
-      listMaterials(),
+    const [, overview] = await Promise.all([
+      ensureCatalog(forceRefresh),
       getMasteryOverview(),
     ]);
-    courses.value = courseList;
-    rawMaterials.value = materialList;
     masteryOverview.value = overview;
   } catch (err: any) {
     loadError.value = err?.message || '无法从后端加载学习资料，请检查服务状态或重新登录。';
@@ -425,7 +431,7 @@ async function handleCreateCourseSubmit() {
       description: newCourseDesc.value.trim() || undefined,
     });
     sound.playClueFound();
-    courses.value = [created, ...courses.value];
+    upsertCourse(created);
     selectedCourseId.value = created.id;
     newCourseName.value = '';
     newCourseDesc.value = '';
@@ -453,18 +459,27 @@ const handleMaterialCardClick = (item: StudyMaterialItem) => {
 const handleStartStudy = (item?: StudyMaterialItem | null) => {
   sound.playStampThud();
   selectedMaterialModal.value = null;
+  if (item?.id) {
+    setActiveMaterial(item.id, { courseId: item.courseId });
+  }
   emit('startSinglePlayer', item?.id);
 };
 
 const handleExploreInStudio = (item?: StudyMaterialItem | null) => {
   sound.playPaperRustle();
   selectedMaterialModal.value = null;
+  if (item?.id) {
+    setActiveMaterial(item.id, { courseId: item.courseId });
+  }
   emit('openStudio', item?.id);
 };
 
 const handleStartWeakAdvice = () => {
   sound.playPaperRustle();
   if (topWeakPoint.value) {
+    setActiveMaterial(topWeakPoint.value.materialId, {
+      knowledgeId: topWeakPoint.value.knowledgeId,
+    });
     router.push({
       path: '/practice',
       query: {
@@ -491,10 +506,7 @@ onMounted(() => {
 
 watch(isAuthenticated, (authed) => {
   if (authed) {
-    void loadDashboardData();
-  } else {
-    courses.value = [];
-    rawMaterials.value = [];
+    void loadDashboardData(true);
   }
 });
 </script>
@@ -640,7 +652,9 @@ watch(isAuthenticated, (authed) => {
             </div>
             <div class="min-w-0 text-left">
               <div class="flex items-center gap-2 mb-0.5">
-                <span class="px-1.5 py-0.5 rounded-none text-xs font-sans font-bold bg-theme-accent text-theme-on-accent shrink-0">继续研读</span>
+                <span class="px-1.5 py-0.5 rounded-none text-xs font-sans font-bold bg-theme-accent text-theme-on-accent shrink-0">
+                  {{ resumeMaterial && resumeMaterial.id === activeMaterialId ? '当前在读' : '继续研读' }}
+                </span>
                 <span class="text-xs sm:text-sm font-serif font-bold text-text-1 truncate">
                   {{ resumeMaterial ? resumeMaterial.title : '等待导入或同步学习讲义' }}
                 </span>
@@ -1099,8 +1113,7 @@ watch(isAuthenticated, (authed) => {
                 @click="showEmptyCourses = !showEmptyCourses"
                 class="px-2.5 py-1 text-xs font-sans rounded-none transition-colors cursor-pointer border border-theme-border/50 text-theme-muted hover:text-theme-ink bg-theme-surface/40"
               >
-                {{ showEmptyCourses ? '收起空课程' : `更多空课程 (+${emptyCourseCount})` }}
-              </button>
+                {{ showEmptyCourses ? '收起空课程' : `更多空课程 (+${emptyCourseCount})` }}              </button>
 
               <button
                 v-if="isAuthenticated"
@@ -1129,7 +1142,7 @@ watch(isAuthenticated, (authed) => {
             <button
               v-if="isAuthenticated"
               type="button"
-              @click="loadDashboardData()"
+              @click="loadDashboardData(true)"
               :disabled="isLoadingData"
               class="p-1.5 rounded-none border border-theme-border/80 bg-theme-surface text-text-2 hover:text-brand hover:border-brand cursor-pointer transition-colors disabled:opacity-50"
               title="刷新书架数据"
@@ -1154,8 +1167,15 @@ watch(isAuthenticated, (authed) => {
             v-for="mat in visibleMaterials"
             :key="mat.id"
             @click="handleMaterialCardClick(mat)"
-            class="case-card group cursor-pointer text-left"
+            class="case-card group cursor-pointer text-left relative"
+            :class="{ 'ring-1 ring-theme-accent border-theme-accent': mat.id === activeMaterialId }"
           >
+            <span
+              v-if="mat.id === activeMaterialId"
+              class="absolute top-2 left-2 z-20 px-1.5 py-0.5 rounded-none bg-theme-accent text-theme-on-accent text-[11px] font-serif font-bold shadow-xs pointer-events-none"
+            >
+              当前在读
+            </span>
             <StudyMaterialCover
               :title="mat.title"
               :category="mat.category"

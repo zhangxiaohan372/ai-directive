@@ -24,8 +24,8 @@ import {
 import { sound } from '../../utils/audio';
 import scholarCornerVignette from '../../assets/images/scholar_desk_corner_vignette.jpg';
 import { useAuth } from '../../composables/useAuth';
-import { listCourses, type CourseItem } from '../../api/courses';
-import { listMaterials, type MaterialSummary } from '../../api/materials';
+import { useStudyContext } from '../../composables/useStudyContext';
+import { type MaterialSummary } from '../../api/materials';
 import {
   getMasteryOverview,
   type MasteryOverview,
@@ -48,6 +48,16 @@ const emit = defineEmits<{
 const route = useRoute();
 const router = useRouter();
 const { isAuthenticated, openLogin } = useAuth();
+const {
+  courses,
+  materials: allMaterials,
+  activeCourseId: globalActiveCourseId,
+  activeMaterialId: globalActiveMaterialId,
+  activeMaterial: globalActiveMaterial,
+  activeCourse: globalActiveCourse,
+  ensureCatalog,
+  setActiveMaterial,
+} = useStudyContext();
 const isDark = computed(() => props.themeMode === 'dark');
 
 // 图表 DOM 引用
@@ -56,9 +66,9 @@ const radarChartRef = ref<HTMLDivElement | null>(null);
 let barChartInstance: echarts.ECharts | null = null;
 let radarChartInstance: echarts.ECharts | null = null;
 
-// 真实后端数据
-const courses = ref<CourseItem[]>([]);
-const allMaterials = ref<MaterialSummary[]>([]);
+// 真实后端数据（默认聚焦全局「当前在读讲义」，支持三视角切换且不破坏在读状态）
+type AnalyticsScopeMode = 'material' | 'course' | 'all';
+const scopeMode = ref<AnalyticsScopeMode>('material');
 const selectedCourseId = ref<number | null>(null);
 const selectedMaterialId = ref<number | null>(null);
 
@@ -517,17 +527,39 @@ async function loadInitialAnalytics() {
   isLoading.value = true;
   loadError.value = null;
   try {
-    const [courseList, matList] = await Promise.all([listCourses(), listMaterials()]);
-    courses.value = courseList;
-    allMaterials.value = matList;
+    await ensureCatalog();
 
+    const qScope = String(route.query.scope || '');
     const qCourseId = Number(route.query.courseId);
     const qMatId = Number(route.query.materialId);
-    if (Number.isFinite(qCourseId) && qCourseId > 0) {
-      selectedCourseId.value = qCourseId;
-    }
-    if (Number.isFinite(qMatId) && qMatId > 0) {
+
+    // 统一优先级：URL 显式参数 -> 全局当前在读讲义 -> 全局当前课程 -> 全库总览
+    if (qScope === 'all') {
+      scopeMode.value = 'all';
+      selectedCourseId.value = null;
+      selectedMaterialId.value = null;
+    } else if (Number.isFinite(qMatId) && qMatId > 0) {
+      const targetMat = allMaterials.value.find((m) => m.id === qMatId);
+      scopeMode.value = 'material';
       selectedMaterialId.value = qMatId;
+      selectedCourseId.value = targetMat?.courseId ?? (Number.isFinite(qCourseId) && qCourseId > 0 ? qCourseId : null);
+      setActiveMaterial(qMatId, { courseId: selectedCourseId.value });
+    } else if (Number.isFinite(qCourseId) && qCourseId > 0) {
+      scopeMode.value = 'course';
+      selectedCourseId.value = qCourseId;
+      selectedMaterialId.value = null;
+    } else if (globalActiveMaterialId.value && globalActiveMaterialId.value > 0) {
+      scopeMode.value = 'material';
+      selectedMaterialId.value = globalActiveMaterialId.value;
+      selectedCourseId.value = globalActiveMaterial.value?.courseId ?? globalActiveCourseId.value;
+    } else if (globalActiveCourseId.value && globalActiveCourseId.value > 0) {
+      scopeMode.value = 'course';
+      selectedCourseId.value = globalActiveCourseId.value;
+      selectedMaterialId.value = null;
+    } else {
+      scopeMode.value = 'all';
+      selectedCourseId.value = null;
+      selectedMaterialId.value = null;
     }
 
     overview.value = await getMasteryOverview({
@@ -543,15 +575,46 @@ async function loadInitialAnalytics() {
   }
 }
 
+const switchAnalyticsScope = (mode: AnalyticsScopeMode) => {
+  sound.playPaperRustle();
+  scopeMode.value = mode;
+  if (mode === 'material' && globalActiveMaterialId.value) {
+    selectedMaterialId.value = globalActiveMaterialId.value;
+    selectedCourseId.value = globalActiveMaterial.value?.courseId ?? globalActiveCourseId.value;
+  } else if (mode === 'course' && (globalActiveCourse.value?.id || globalActiveCourseId.value)) {
+    selectedCourseId.value = globalActiveCourse.value?.id ?? globalActiveCourseId.value;
+    selectedMaterialId.value = null;
+  } else {
+    // 切换全库视角仅改变看板统计范围，不清空全局「当前在读」讲义
+    scopeMode.value = 'all';
+    selectedCourseId.value = null;
+    selectedMaterialId.value = null;
+  }
+  void loadOverviewOnly();
+};
+
 const handleCourseFilterChange = (val: string) => {
   selectedCourseId.value = val ? Number(val) : null;
   selectedMaterialId.value = null;
+  scopeMode.value = selectedCourseId.value !== null ? 'course' : 'all';
   sound.playPaperRustle();
   void loadOverviewOnly();
 };
 
 const handleMaterialFilterChange = (val: string) => {
-  selectedMaterialId.value = val ? Number(val) : null;
+  const matId = val ? Number(val) : null;
+  selectedMaterialId.value = matId;
+  if (matId !== null) {
+    const matched = allMaterials.value.find((m) => m.id === matId);
+    if (matched) {
+      selectedCourseId.value = matched.courseId;
+    }
+    scopeMode.value = 'material';
+    // 主动切换某本具体讲义时，同步更新全站当前在读讲义
+    setActiveMaterial(matId, { courseId: matched?.courseId ?? selectedCourseId.value });
+  } else {
+    scopeMode.value = selectedCourseId.value !== null ? 'course' : 'all';
+  }
   sound.playPaperRustle();
   void loadOverviewOnly();
 };
@@ -587,10 +650,22 @@ watch(isAuthenticated, (authed) => {
   if (authed) void loadInitialAnalytics();
 });
 
+// 响应顶部 ActiveStudyBar 全局换书：自动切换到新讲义单卷分析视角
+watch(globalActiveMaterialId, (nextMatId) => {
+  if (!isAuthenticated.value || !nextMatId) return;
+  if (scopeMode.value === 'material' && selectedMaterialId.value === nextMatId) return;
+  const matched = allMaterials.value.find((m) => m.id === nextMatId);
+  scopeMode.value = 'material';
+  selectedMaterialId.value = nextMatId;
+  selectedCourseId.value = matched?.courseId ?? globalActiveCourseId.value;
+  void loadOverviewOnly();
+});
+
 const goPracticeWeakPoint = (point?: MasteryDetailItem | { materialId?: number; knowledgeId?: number }) => {
   sound.playStampThud();
   showPlanModal.value = false;
   if (point && point.materialId) {
+    setActiveMaterial(point.materialId, { knowledgeId: point.knowledgeId ?? null });
     router.push({
       path: '/practice',
       query: {
@@ -599,6 +674,7 @@ const goPracticeWeakPoint = (point?: MasteryDetailItem | { materialId?: number; 
       },
     });
   } else if (selectedMaterialId.value) {
+    setActiveMaterial(selectedMaterialId.value);
     router.push({
       path: '/practice',
       query: { materialId: String(selectedMaterialId.value) },
@@ -610,6 +686,7 @@ const goPracticeWeakPoint = (point?: MasteryDetailItem | { materialId?: number; 
 
 const goStudyPoint = (point: MasteryDetailItem) => {
   sound.playPaperRustle();
+  setActiveMaterial(point.materialId, { knowledgeId: point.knowledgeId });
   router.push({
     path: '/study',
     query: {
@@ -697,12 +774,48 @@ const openPlanModal = () => {
         />
       </div>
 
-      <!-- 真实课程 + 资料切换筛选器 -->
+      <!-- 三视角一键切换 + 真实课程/资料动态筛选器 -->
       <div class="flex flex-wrap items-center gap-2 shrink-0">
+        <!-- 三视角分段按钮（默认聚焦当前在读讲义，切全库不破坏全局在读） -->
+        <div
+          v-if="isAuthenticated"
+          class="inline-flex h-10 border border-theme-border/80 bg-theme-surface p-0.5 text-xs font-serif shrink-0"
+        >
+          <button
+            type="button"
+            :disabled="!globalActiveMaterialId"
+            @click="switchAnalyticsScope('material')"
+            class="px-2.5 h-full transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            :class="scopeMode === 'material' ? 'bg-theme-accent text-theme-on-accent font-bold' : 'text-text-2 hover:text-text-1'"
+            title="聚焦全局当前在读讲义的掌握度"
+          >
+            当前在读讲义
+          </button>
+          <button
+            type="button"
+            :disabled="!globalActiveCourse && !globalActiveCourseId"
+            @click="switchAnalyticsScope('course')"
+            class="px-2.5 h-full transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            :class="scopeMode === 'course' ? 'bg-theme-accent text-theme-on-accent font-bold' : 'text-text-2 hover:text-text-1'"
+            title="汇总当前课程下全部讲义的掌握度"
+          >
+            当前课程
+          </button>
+          <button
+            type="button"
+            @click="switchAnalyticsScope('all')"
+            class="px-2.5 h-full transition-colors cursor-pointer"
+            :class="scopeMode === 'all' ? 'bg-theme-accent text-theme-on-accent font-bold' : 'text-text-2 hover:text-text-1'"
+            title="查看全库所有课程与讲义总览（不改变当前在读讲义）"
+          >
+            全库总览
+          </button>
+        </div>
+
         <select
           :value="selectedCourseId ?? ''"
           @change="handleCourseFilterChange(($event.target as HTMLSelectElement).value)"
-          class="h-10 px-3 rounded-none border border-theme-border/80 bg-theme-card text-xs font-serif text-text-1 outline-none focus:border-brand max-w-48"
+          class="h-10 px-3 rounded-none border border-theme-border/80 bg-theme-card text-xs font-serif text-text-1 outline-none focus:border-brand max-w-44"
         >
           <option value="" class="bg-theme-card text-text-1">全部课程 ({{ courses.length }})</option>
           <option v-for="c in courses" :key="c.id" :value="c.id" class="bg-theme-card text-text-1">
